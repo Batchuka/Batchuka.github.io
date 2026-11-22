@@ -17,10 +17,10 @@ npm run preview  # serve dist/ localmente
 
 ## Estrutura
 
-| Caminho | O que é |
-|---|---|
-| `src/pages/index.astro` | Página em português (raiz `/`) |
-| `src/pages/en/index.astro` | Página em inglês (`/en/`) |
-| `src/layouts/Base.astro` | Layout comum: `<head>`, navegação, seletor PT/EN |
-| `src/i18n/ui.ts` | Textos curtos de interface nos dois idiomas e helpers de rota |
-| `public/` | Arquivos servidos como estão (favicon, imagens, PDFs) |
+| Caminho                    | O que é                                                       |
+| -------------------------- | ------------------------------------------------------------- |
+| `src/pages/index.astro`    | Página em português (raiz `/`)                                |
+| `src/pages/en/index.astro` | Página em inglês (`/en/`)                                     |
+| `src/layouts/Base.astro`   | Layout comum: `<head>`, navegação, seletor PT/EN              |
+| `src/i18n/ui.ts`           | Textos curtos de interface nos dois idiomas e helpers de rota |
+| `public/`                  | Arquivos servidos como estão (favicon, imagens, PDFs)         |

@@ -13,7 +13,7 @@ links:
   - text: monografia ↗
     href: https://github.com/Batchuka/tep-monografia
   - text: pesquisa ↗
-    href: https://github.com/Green-Cinnamon-Labs/gajeiro-research
+    href: https://github.com/Batchuka/gajeiro-research
 video:
   youtube: gRJCXFoU3RM
   title: "Defesa do TCC: Supervisão Declarativa do Processo Tennessee Eastman com Kubernetes"

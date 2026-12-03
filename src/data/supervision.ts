@@ -4,7 +4,7 @@
  * gajeiro-research/paper-ieee/main.pdf, copiado para public/papers/. Os números vêm do artigo.
  */
 const paper = '/papers/kubernetes-plant-supervision-icit2027.pdf';
-const gajeiro = 'https://github.com/Green-Cinnamon-Labs/gajeiro-research';
+const gajeiro = 'https://github.com/Batchuka/gajeiro-research';
 const lab = 'https://github.com/Green-Cinnamon-Labs';
 const spec = `${lab}/spec-tennessee-eastman`;
 

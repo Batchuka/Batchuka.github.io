@@ -6,7 +6,9 @@
  * src/data/skills-lightcast.json, gerado a partir do banco de habilidades (Batchuka.carreira, `python -m bancos
  * exportar-portfolio`). SVG desenhado à mão; o clique é um script pequeno, sem biblioteca.
  */
-import mapa from '../data/skills-lightcast.json';
+// O JSON é gerado e revisado à mão antes de ir ao ar; sem ele o build não quebra, o Hero só não mostra o mapa.
+const arquivos = import.meta.glob('../data/skills-lightcast.json', { eager: true, import: 'default' });
+const mapa: any = Object.values(arquivos)[0] ?? { categorias: [], escala: {}, fonte: { nome: '', url: '' } };
 import { getLangFromUrl } from '../i18n/ui';
 import Radar from './Radar.astro';
 

@@ -5,6 +5,7 @@ import { home } from '../data/home';
 import { site } from '../data/site';
 import { getLangFromUrl } from '../i18n/ui';
 import Skills from './SkillsMap.astro';
+const temMapa = Object.keys(import.meta.glob('../data/skills-lightcast.json')).length > 0;
 
 const lang = getLangFromUrl(Astro.url);
 const { hero, stats } = home[lang];
@@ -49,7 +50,7 @@ const { hero, stats } = home[lang];
 			}
 		</ul>
 		{'note' in stats && stats.note && <p class="note">↳ {stats.note}</p>}
-		<Skills />
+		{temMapa && <Skills />}
 		<p class="langs">
 			<span class="eyebrow">{languages.label[lang]}</span>
 			<span>

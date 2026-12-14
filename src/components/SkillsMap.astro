@@ -1,4 +1,4 @@
----
+﻿---
 /*
  * Mapa de habilidades baseado na taxonomia Open Skills da Lightcast: os eixos do radar são as CATEGORIAS da Lightcast
  * (o nível de cada eixo é o da habilidade mais forte dentro dela); ao clicar num eixo, aparecem as SUBCATEGORIAS e as
@@ -8,12 +8,13 @@
  */
 import mapa from '../data/skills-lightcast.json';
 import { getLangFromUrl } from '../i18n/ui';
+import Radar from './Radar.astro';
 
 const lang = getLangFromUrl(Astro.url);
 const t = {
 	pt: {
 		title: 'Mapa de habilidades',
-		lead: 'Organizado pela taxonomia da Lightcast. Clique numa área.',
+		lead: 'Organizado pela taxonomia da Lightcast. Clique numa área, depois numa subcategoria.',
 		chart: 'Gráfico de aranha com o nível em cada categoria da Lightcast, de 1 a 5.',
 		sub: 'subcategorias',
 		skills: 'habilidades',
@@ -26,7 +27,7 @@ const t = {
 	},
 	en: {
 		title: 'Skill map',
-		lead: 'Organized by the Lightcast taxonomy. Click an area.',
+		lead: 'Organized by the Lightcast taxonomy. Click an area, then a subcategory.',
 		chart: 'Radar chart with the level in each Lightcast category, from 1 to 5.',
 		sub: 'subcategories',
 		skills: 'skills',
@@ -41,31 +42,22 @@ const t = {
 
 const cats = mapa.categorias;
 const escala = mapa.escala as Record<string, string>;
-const cx = 300;
-const cy = 235;
-const R = 160;
-const n = cats.length;
-const angle = (i: number) => -Math.PI / 2 + (2 * Math.PI * i) / n;
-const at = (i: number, r: number) => [cx + r * Math.cos(angle(i)), cy + r * Math.sin(angle(i))];
-const pts = (f: (i: number) => number) => cats.map((_, i) => at(i, f(i)).map((v) => v.toFixed(1)).join(',')).join(' ');
 const name = (c: (typeof cats)[number]) => (lang === 'pt' ? c.nome_pt : c.nome_en);
-
-const label = (i: number, text: string) => {
-	const [x, y] = at(i, R + 24);
-	const c = Math.cos(angle(i));
-	const anchor = Math.abs(c) < 0.2 ? 'middle' : c > 0 ? 'start' : 'end';
-	let lines = [text];
-	if (text.length > 14 && text.includes(' ')) {
-		const mid = text.length / 2;
-		const cut = [...text.matchAll(/ /g)]
-			.map((m) => m.index ?? 0)
-			.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
-		lines = [text.slice(0, cut), text.slice(cut + 1)];
-	}
-	const sn = Math.sin(angle(i));
-	const dy = sn < -0.5 ? -(lines.length - 1) * 16 : sn > 0.5 ? 10 : -((lines.length - 1) * 16) / 2 + 5;
-	return { x, y: y + dy, anchor, lines };
-};
+const MAX_EIXOS = 8; // no radar da categoria entram as subcategorias mais fortes; todas aparecem nos botões
+const eixosCat = cats.map((c, i) => ({
+	label: name(c),
+	valor: c.nivel,
+	chave: String(i),
+	dica: `${name(c)}: ${c.nivel} · ${escala[String(c.nivel)]}`,
+}));
+const eixosSub = cats.map((c, i) =>
+	c.subcategorias.slice(0, MAX_EIXOS).map((s, j) => ({
+		label: s.nome,
+		valor: s.nivel,
+		chave: `${i}-${j}`,
+		dica: `${s.nome}: ${s.nivel} · ${escala[String(s.nivel)]}`,
+	})),
+);
 ---
 
 <div class="skills" id="skills">
@@ -77,39 +69,7 @@ const label = (i: number, text: string) => {
 
 	<div class="layout">
 		<figure class="chart">
-			<svg viewBox="4 14 612 436" role="img" aria-label={t.chart}>
-				<g class="grid">
-					{[1, 2, 3, 4, 5].map((l) => <polygon points={pts(() => (R * l) / 5)} />)}
-					{cats.map((_, i) => { const [x, y] = at(i, R); return <line x1={cx} y1={cy} x2={x} y2={y} />; })}
-				</g>
-				<g class="ticks">
-					{[1, 2, 3, 4, 5].map((l) => <text x={cx + 6} y={cy - (R * l) / 5 + 4}>{l}</text>)}
-				</g>
-				<polygon class="shape" points={pts((i) => (R * cats[i].nivel) / 5)} />
-				{
-					cats.map((c, i) => {
-						const [x, y] = at(i, (R * c.nivel) / 5);
-						return (
-							<g class="pt">
-								<title>{`${name(c)}: ${c.nivel} · ${escala[String(c.nivel)]}`}</title>
-								<circle class="mark" cx={x} cy={y} r="5.5" />
-							</g>
-						);
-					})
-				}
-				{
-					cats.map((c, i) => {
-						const l = label(i, name(c));
-						return (
-							<g class="axis" data-cat={i} role="button" tabindex="0" aria-label={name(c)}>
-								<text x={l.x} y={l.y} style={`text-anchor: ${l.anchor}`}>
-									{l.lines.map((line, k) => <tspan x={l.x} dy={k === 0 ? 0 : 16}>{line}</tspan>)}
-								</text>
-							</g>
-						);
-					})
-				}
-			</svg>
+			<Radar eixos={eixosCat} attr="cat" aria={t.chart} />
 		</figure>
 
 		<div class="panels">
@@ -120,9 +80,19 @@ const label = (i: number, text: string) => {
 							{name(c)}
 							<span class="count">{c.subcategorias.length} {t.sub} · {c.habilidades} {t.skills}</span>
 						</h4>
+						{eixosSub[i].length >= 3 && (
+							<div class="radar2"><Radar eixos={eixosSub[i]} attr="sub" aria={`${name(c)}: ${t.sub}`} larg={680} /></div>
+						)}
+						<div class="chips">
+							{c.subcategorias.map((s, j) => (
+								<button type="button" class="chip" data-sub={`${i}-${j}`}>
+									{s.nome} <span class="n">{s.habilidades.length}</span>
+								</button>
+							))}
+						</div>
 						{
-							c.subcategorias.map((s) => (
-								<div class="sub">
+							c.subcategorias.map((s, j) => (
+								<div class="sub" data-subpanel={`${i}-${j}`} hidden={j !== 0}>
 									<p class="subname">{s.nome}</p>
 									<ul class="sk-list">
 										{
@@ -183,16 +153,26 @@ const label = (i: number, text: string) => {
 
 <script>
 	const root = document.getElementById('skills');
-	const show = (i: string) => {
+	const showCat = (i: string) => {
 		root?.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== i));
-		root?.querySelectorAll<SVGElement>('.axis').forEach((a) => a.classList.toggle('on', a.dataset.cat === i));
+		root?.querySelectorAll<SVGElement>('.axis[data-cat]').forEach((a) => a.classList.toggle('on', a.dataset.cat === i));
+		showSub(`${i}-0`);
 	};
-	root?.querySelectorAll<SVGElement>('.axis').forEach((a) => {
-		a.addEventListener('click', () => show(a.dataset.cat ?? '0'));
-		a.addEventListener('keydown', (e) => {
-			if ((e as KeyboardEvent).key === 'Enter' || (e as KeyboardEvent).key === ' ') show(a.dataset.cat ?? '0');
+	const showSub = (k: string) => {
+		const i = k.split('-')[0];
+		const painel = root?.querySelector<HTMLElement>(`[data-panel="${i}"]`);
+		painel?.querySelectorAll<HTMLElement>('[data-subpanel]').forEach((p) => (p.hidden = p.dataset.subpanel !== k));
+		painel?.querySelectorAll<HTMLElement>('[data-sub]').forEach((a) => a.classList.toggle('on', a.dataset.sub === k));
+	};
+	const ativar = (el: Element, fn: () => void) => {
+		el.addEventListener('click', fn);
+		el.addEventListener('keydown', (e) => {
+			const k = (e as KeyboardEvent).key;
+			if (k === 'Enter' || k === ' ') fn();
 		});
-	});
+	};
+	root?.querySelectorAll<SVGElement>('.axis[data-cat]').forEach((a) => ativar(a, () => showCat(a.dataset.cat ?? '0')));
+	root?.querySelectorAll<HTMLElement>('[data-sub]').forEach((a) => ativar(a, () => showSub(a.dataset.sub ?? '0-0')));
 	root?.querySelectorAll<HTMLButtonElement>('.sk-btn').forEach((b) =>
 		b.addEventListener('click', () => {
 			const open = b.getAttribute('aria-expanded') === 'true';
@@ -201,7 +181,7 @@ const label = (i: number, text: string) => {
 			if (d) d.hidden = open;
 		}),
 	);
-	show('0');
+	showCat('0');
 </script>
 
 <style>
@@ -217,20 +197,16 @@ const label = (i: number, text: string) => {
 		gap: clamp(1.5rem, 4vw, 3.5rem);
 		margin-top: 1.5rem;
 	}
-	svg { display: block; width: 100%; height: auto; }
 	.chart { margin: 0; }
-	.grid polygon, .grid line { fill: none; stroke: var(--line); stroke-width: 1; }
-	.grid polygon:last-of-type { stroke: var(--muted); stroke-opacity: 0.5; }
-	.ticks text { font-family: var(--mono); font-size: 10px; fill: var(--muted); }
-	.shape { fill: var(--accent); fill-opacity: 0.16; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
-	.mark { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
-	.axis { cursor: pointer; }
-	.axis text { font-family: var(--sans); font-size: 15px; fill: var(--ink); }
-	.axis:hover text, .axis.on text { fill: var(--accent); font-weight: 600; }
-	.axis:focus-visible { outline: 2px solid var(--accent); }
-
 	.cat h4 { font-family: var(--serif); font-size: 1.4rem; font-weight: 500; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; }
 	.count { font-family: var(--mono); font-size: 0.7rem; font-weight: 400; color: var(--muted); }
+	.radar2 { max-width: 460px; margin: 0.4rem auto 0; }
+	.chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; }
+	.chip { all: unset; box-sizing: border-box; cursor: pointer; padding: 0.2rem 0.6rem; border: 1px solid var(--line); border-radius: 999px; font-family: var(--mono); font-size: 0.66rem; color: var(--ink-soft); }
+	.chip:hover { border-color: var(--accent); color: var(--accent); }
+	.chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+	.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	.chip .n { opacity: 0.6; margin-left: 0.2rem; }
 	.sub { margin-top: 1.1rem; }
 	.subname { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 0.25rem; }
 	.sk-list { list-style: none; padding: 0; margin: 0; }

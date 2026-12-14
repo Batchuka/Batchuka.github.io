@@ -1,0 +1,95 @@
+---
+/*
+ * Radar (gráfico de aranha) genérico em SVG: cada eixo é clicável (data-<attr>) e tem nível de 0 a 5.
+ * Usado duas vezes no mapa de habilidades: categorias da Lightcast e, dentro de cada uma, as subcategorias.
+ */
+interface Eixo {
+	label: string;
+	valor: number;
+	chave: string;
+	dica: string;
+}
+interface Props {
+	eixos: Eixo[];
+	attr: 'cat' | 'sub';
+	aria: string;
+	larg?: number;
+}
+const { eixos, attr, aria, larg = 612 } = Astro.props;
+
+const cx = 300;
+const cy = 235;
+const R = 160;
+const n = eixos.length;
+const angle = (i: number) => -Math.PI / 2 + (2 * Math.PI * i) / n;
+const at = (i: number, r: number) => [cx + r * Math.cos(angle(i)), cy + r * Math.sin(angle(i))];
+const pts = (f: (i: number) => number) => eixos.map((_, i) => at(i, f(i)).map((v) => v.toFixed(1)).join(',')).join(' ');
+const curto = (t: string) => (t.length > 30 ? t.slice(0, 29) + '…' : t);
+
+const label = (i: number, bruto: string) => {
+	const text = curto(bruto);
+	const [x, y] = at(i, R + 24);
+	const c = Math.cos(angle(i));
+	const anchor = Math.abs(c) < 0.2 ? 'middle' : c > 0 ? 'start' : 'end';
+	let lines = [text];
+	if (text.length > 14 && text.includes(' ')) {
+		const mid = text.length / 2;
+		const cut = [...text.matchAll(/ /g)]
+			.map((m) => m.index ?? 0)
+			.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
+		lines = [text.slice(0, cut), text.slice(cut + 1)];
+	}
+	const sn = Math.sin(angle(i));
+	const dy = sn < -0.5 ? -(lines.length - 1) * 16 : sn > 0.5 ? 10 : -((lines.length - 1) * 16) / 2 + 5;
+	return { x, y: y + dy, anchor, lines };
+};
+const dataAttr = (chave: string) => ({ [`data-${attr}`]: chave });
+---
+
+<svg viewBox={`${(600 - larg) / 2 + 4} 14 ${larg} 436`} role="img" aria-label={aria} class="radar">
+	<g class="grid">
+		{[1, 2, 3, 4, 5].map((l) => <polygon points={pts(() => (R * l) / 5)} />)}
+		{eixos.map((_, i) => { const [x, y] = at(i, R); return <line x1={cx} y1={cy} x2={x} y2={y} />; })}
+	</g>
+	<g class="ticks">
+		{[1, 2, 3, 4, 5].map((l) => <text x={cx + 6} y={cy - (R * l) / 5 + 4}>{l}</text>)}
+	</g>
+	<polygon class="shape" points={pts((i) => (R * eixos[i].valor) / 5)} />
+	{
+		eixos.map((e, i) => {
+			const [x, y] = at(i, (R * e.valor) / 5);
+			return (
+				<g class="pt">
+					<title>{e.dica}</title>
+					<circle class="mark" cx={x} cy={y} r="5.5" />
+				</g>
+			);
+		})
+	}
+	{
+		eixos.map((e, i) => {
+			const l = label(i, e.label);
+			return (
+				<g class="axis" {...dataAttr(e.chave)} role="button" tabindex="0" aria-label={e.label}>
+					<title>{e.dica}</title>
+					<text x={l.x} y={l.y} style={`text-anchor: ${l.anchor}`}>
+						{l.lines.map((line, k) => <tspan x={l.x} dy={k === 0 ? 0 : 16}>{line}</tspan>)}
+					</text>
+				</g>
+			);
+		})
+	}
+</svg>
+
+<style is:global>
+	.radar { display: block; width: 100%; height: auto; }
+	.radar .grid polygon, .radar .grid line { fill: none; stroke: var(--line); stroke-width: 1; }
+	.radar .grid polygon:last-of-type { stroke: var(--muted); stroke-opacity: 0.5; }
+	.radar .ticks text { font-family: var(--mono); font-size: 10px; fill: var(--muted); }
+	.radar .shape { fill: var(--accent); fill-opacity: 0.16; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+	.radar .mark { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+	.radar .axis { cursor: pointer; }
+	.radar .axis text { font-family: var(--sans); font-size: 15px; fill: var(--ink); }
+	.radar .axis:hover text, .radar .axis.on text { fill: var(--accent); font-weight: 600; }
+	.radar .axis:focus-visible { outline: 2px solid var(--accent); }
+</style>

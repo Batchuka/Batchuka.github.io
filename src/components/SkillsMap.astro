@@ -22,7 +22,6 @@ const t = {
 		scale: 'Escala:',
 		draft: 'Pré-visualização: inclui níveis ainda não confirmados (tracejados).',
 		none: 'Sem descrição ainda.',
-		pick: 'Escolha uma habilidade para ver o que fiz com ela.',
 		prov: 'a confirmar',
 		ctx: { profissional: 'profissional', academico: 'acadêmico', pessoal: 'projeto pessoal', nao_classificado: '—' },
 	},
@@ -36,7 +35,6 @@ const t = {
 		scale: 'Scale:',
 		draft: 'Preview: includes levels not yet confirmed (dashed).',
 		none: 'No description yet.',
-		pick: 'Pick a skill to see what I did with it.',
 		prov: 'to confirm',
 		ctx: { profissional: 'professional', academico: 'academic', pessoal: 'personal project', nao_classificado: '—' },
 	},
@@ -76,8 +74,16 @@ const eixosCat = cats.map((c, i) => ({
 						<div class="wall">
 							{
 								c.subcategorias.map((s, j) => (
-									<div class="group">
-										<p class="subname">{s.nome}</p>
+									<details class="group" name={`sub-${i}`} open={j === 0}>
+										<summary>
+											<span class="gname">{s.nome}</span>
+											<span class="gmeta">
+												<span class="gn">{s.habilidades.length}</span>
+												<span class="dots" title={`${s.nivel} · ${escala[String(s.nivel)]}`}>
+													{[1, 2, 3, 4, 5].map((d) => <span class:list={['d', { on: d <= s.nivel }]} />)}
+												</span>
+											</span>
+										</summary>
 										<div class="tags">
 											{
 												s.habilidades.map((h, k) => (
@@ -93,40 +99,37 @@ const eixosCat = cats.map((c, i) => ({
 												))
 											}
 										</div>
-									</div>
-								))
-							}
-						</div>
-						<div class="detail-box" aria-live="polite">
-							<p class="none pick">{t.pick}</p>
-							{
-								c.subcategorias.map((s, j) =>
-									s.habilidades.map((h, k) => (
-										<div class="detail" data-detail={`${i}-${j}-${k}`} hidden>
-											<h5>{lang === 'pt' ? h.nome_pt : (h.nome_en ?? h.nome_pt)}</h5>
-											<p class="lvl">
-												{h.nivel} · {escala[String(h.nivel)]}
-												{h.provisorio && <em> · {t.prov}</em>}
-											</p>
+										<div class="detail-box" hidden>
 											{
-												h.evidencias.length === 0 ? (
-													<p class="none">{t.none}</p>
-												) : (
-													<ul class="ev">
-														{h.evidencias.map((e) => (
-															<li>
-																<strong>{e.link || e.secao ? <a href={e.link ?? e.secao}>{e.experiencia}</a> : e.experiencia}</strong>
-																<span class="ctx">{t.ctx[e.contexto as keyof typeof t.ctx]}</span>
-																<span class="txt">{e.descricao}</span>
-															</li>
-														))}
-													</ul>
-												)
+												s.habilidades.map((h, k) => (
+													<div class="detail" data-detail={`${i}-${j}-${k}`} hidden>
+														<h5>{lang === 'pt' ? h.nome_pt : (h.nome_en ?? h.nome_pt)}</h5>
+														<p class="lvl">
+															{h.nivel} · {escala[String(h.nivel)]}
+															{h.provisorio && <em> · {t.prov}</em>}
+														</p>
+														{
+															h.evidencias.length === 0 ? (
+																<p class="none">{t.none}</p>
+															) : (
+																<ul class="ev">
+																	{h.evidencias.map((e) => (
+																		<li>
+																			<strong>{e.link || e.secao ? <a href={e.link ?? e.secao}>{e.experiencia}</a> : e.experiencia}</strong>
+																			<span class="ctx">{t.ctx[e.contexto as keyof typeof t.ctx]}</span>
+																			<span class="txt">{e.descricao}</span>
+																		</li>
+																	))}
+																</ul>
+															)
+														}
+														{h.link_lightcast && <a class="lc" href={h.link_lightcast} rel="noopener">Lightcast ↗</a>}
+													</div>
+												))
 											}
-											{h.link_lightcast && <a class="lc" href={h.link_lightcast} rel="noopener">Lightcast ↗</a>}
 										</div>
-									)),
-								)
+									</details>
+								))
 							}
 						</div>
 					</section>
@@ -152,15 +155,15 @@ const eixosCat = cats.map((c, i) => ({
 		root?.querySelectorAll<SVGElement>('.axis[data-cat]').forEach((a) => a.classList.toggle('on', a.dataset.cat === i));
 	};
 	const showSkill = (tag: HTMLElement) => {
-		const painel = tag.closest<HTMLElement>('[data-panel]');
+		const grupo = tag.closest<HTMLElement>('.group');
 		const aberta = tag.getAttribute('aria-expanded') === 'true';
-		painel?.querySelectorAll<HTMLElement>('.tag').forEach((x) => x.setAttribute('aria-expanded', 'false'));
-		painel?.querySelectorAll<HTMLElement>('[data-detail]').forEach((d) => (d.hidden = true));
-		const pick = painel?.querySelector<HTMLElement>('.pick');
-		if (pick) pick.hidden = !aberta;
+		grupo?.querySelectorAll<HTMLElement>('.tag').forEach((x) => x.setAttribute('aria-expanded', 'false'));
+		grupo?.querySelectorAll<HTMLElement>('[data-detail]').forEach((d) => (d.hidden = true));
+		const caixa = grupo?.querySelector<HTMLElement>('.detail-box');
+		if (caixa) caixa.hidden = aberta;
 		if (aberta) return;
 		tag.setAttribute('aria-expanded', 'true');
-		const d = painel?.querySelector<HTMLElement>(`[data-detail="${tag.dataset.skill}"]`);
+		const d = grupo?.querySelector<HTMLElement>(`[data-detail="${tag.dataset.skill}"]`);
 		if (d) d.hidden = false;
 	};
 	root?.querySelectorAll<SVGElement>('.axis[data-cat]').forEach((a) => {
@@ -191,10 +194,21 @@ const eixosCat = cats.map((c, i) => ({
 	.chart { margin: 0; }
 	.cat h4 { font-family: var(--serif); font-size: 1.4rem; font-weight: 500; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; }
 	.count { font-family: var(--mono); font-size: 0.7rem; font-weight: 400; color: var(--muted); }
-	.wall { columns: 2 240px; column-gap: 1.6rem; margin-top: 1rem; }
-	.group { break-inside: avoid; margin-bottom: 1rem; }
-	.subname { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 0.25rem; }
-	.tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
+	.wall { margin-top: 0.8rem; border-top: 1px solid var(--line); }
+	.group { border-bottom: 1px solid var(--line); }
+	.group summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.6rem 0; }
+	.group summary::-webkit-details-marker { display: none; }
+	.group summary::before { content: '+'; font-family: var(--mono); color: var(--accent); width: 1rem; flex: none; }
+	.group[open] summary::before { content: '–'; }
+	.group summary:hover .gname { color: var(--accent); }
+	.group summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	.gname { flex: 1; font-family: var(--serif); font-size: 1.05rem; color: var(--ink); }
+	.gmeta { display: flex; align-items: center; gap: 0.8rem; }
+	.gn { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+	.dots { display: flex; gap: 0.25rem; }
+	.d { width: 0.58rem; height: 0.58rem; border-radius: 50%; background: var(--line); }
+	.d.on { background: var(--accent); }
+	.tags { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0 0 0.8rem 1rem; }
 	.tag { all: unset; box-sizing: border-box; cursor: pointer; padding: 0.22rem 0.65rem; border-radius: 999px; border: 1.5px solid var(--accent); font-family: var(--sans); font-size: 0.9rem; line-height: 1.35; color: var(--ink); }
 	.tag.l1 { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 	.tag.l2 { background: color-mix(in srgb, var(--accent) 30%, transparent); }
@@ -205,7 +219,7 @@ const eixosCat = cats.map((c, i) => ({
 	.tag:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
 	.tag[aria-expanded='true'] { outline: 2px solid var(--ink); outline-offset: 2px; }
 	.tag:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-	.detail-box { margin-top: 1.2rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); min-height: 4.5rem; }
+	.detail-box { margin: 0 0 0.9rem 1rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
 	.detail h5 { font-family: var(--serif); font-size: 1.15rem; font-weight: 500; margin: 0; }
 	.lvl { font-family: var(--mono); font-size: 0.7rem; color: var(--accent); margin-top: 0.1rem; }
 	.lvl em { color: #8a5a00; font-style: normal; }

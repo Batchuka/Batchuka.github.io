@@ -1,0 +1,262 @@
+---
+/*
+ * Mapa de habilidades baseado na taxonomia Open Skills da Lightcast: os eixos do radar são as CATEGORIAS da Lightcast
+ * (o nível de cada eixo é o da habilidade mais forte dentro dela); ao clicar num eixo, aparecem as SUBCATEGORIAS e as
+ * habilidades, e cada habilidade abre o que eu fiz com ela (experiência, descrição, link). Os dados vêm de
+ * src/data/skills-lightcast.json, gerado a partir do banco de habilidades (Batchuka.carreira, `python -m bancos
+ * exportar-portfolio`). SVG desenhado à mão; o clique é um script pequeno, sem biblioteca.
+ */
+import mapa from '../data/skills-lightcast.json';
+import { getLangFromUrl } from '../i18n/ui';
+
+const lang = getLangFromUrl(Astro.url);
+const t = {
+	pt: {
+		title: 'Mapa de habilidades',
+		lead: 'Organizado pela taxonomia da Lightcast. Clique numa área.',
+		chart: 'Gráfico de aranha com o nível em cada categoria da Lightcast, de 1 a 5.',
+		sub: 'subcategorias',
+		skills: 'habilidades',
+		fonte: 'As categorias e subcategorias são da taxonomia Open Skills da Lightcast; os níveis e as descrições são meus.',
+		scale: 'Escala:',
+		draft: 'Pré-visualização: inclui níveis ainda não confirmados (tracejados).',
+		none: 'Sem descrição ainda.',
+		prov: 'a confirmar',
+		ctx: { profissional: 'profissional', academico: 'acadêmico', pessoal: 'projeto pessoal', nao_classificado: '—' },
+	},
+	en: {
+		title: 'Skill map',
+		lead: 'Organized by the Lightcast taxonomy. Click an area.',
+		chart: 'Radar chart with the level in each Lightcast category, from 1 to 5.',
+		sub: 'subcategories',
+		skills: 'skills',
+		fonte: 'Categories and subcategories come from the Lightcast Open Skills taxonomy; levels and descriptions are mine.',
+		scale: 'Scale:',
+		draft: 'Preview: includes levels not yet confirmed (dashed).',
+		none: 'No description yet.',
+		prov: 'to confirm',
+		ctx: { profissional: 'professional', academico: 'academic', pessoal: 'personal project', nao_classificado: '—' },
+	},
+}[lang];
+
+const cats = mapa.categorias;
+const escala = mapa.escala as Record<string, string>;
+const cx = 300;
+const cy = 235;
+const R = 160;
+const n = cats.length;
+const angle = (i: number) => -Math.PI / 2 + (2 * Math.PI * i) / n;
+const at = (i: number, r: number) => [cx + r * Math.cos(angle(i)), cy + r * Math.sin(angle(i))];
+const pts = (f: (i: number) => number) => cats.map((_, i) => at(i, f(i)).map((v) => v.toFixed(1)).join(',')).join(' ');
+const name = (c: (typeof cats)[number]) => (lang === 'pt' ? c.nome_pt : c.nome_en);
+
+const label = (i: number, text: string) => {
+	const [x, y] = at(i, R + 24);
+	const c = Math.cos(angle(i));
+	const anchor = Math.abs(c) < 0.2 ? 'middle' : c > 0 ? 'start' : 'end';
+	let lines = [text];
+	if (text.length > 14 && text.includes(' ')) {
+		const mid = text.length / 2;
+		const cut = [...text.matchAll(/ /g)]
+			.map((m) => m.index ?? 0)
+			.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
+		lines = [text.slice(0, cut), text.slice(cut + 1)];
+	}
+	const sn = Math.sin(angle(i));
+	const dy = sn < -0.5 ? -(lines.length - 1) * 16 : sn > 0.5 ? 10 : -((lines.length - 1) * 16) / 2 + 5;
+	return { x, y: y + dy, anchor, lines };
+};
+---
+
+<div class="skills" id="skills">
+	<header>
+		<h3 class="eyebrow">{t.title}</h3>
+		<p>{t.lead}</p>
+	</header>
+	{mapa.propostas_incluidas && <p class="draft">{t.draft}</p>}
+
+	<div class="layout">
+		<figure class="chart">
+			<svg viewBox="4 14 612 436" role="img" aria-label={t.chart}>
+				<g class="grid">
+					{[1, 2, 3, 4, 5].map((l) => <polygon points={pts(() => (R * l) / 5)} />)}
+					{cats.map((_, i) => { const [x, y] = at(i, R); return <line x1={cx} y1={cy} x2={x} y2={y} />; })}
+				</g>
+				<g class="ticks">
+					{[1, 2, 3, 4, 5].map((l) => <text x={cx + 6} y={cy - (R * l) / 5 + 4}>{l}</text>)}
+				</g>
+				<polygon class="shape" points={pts((i) => (R * cats[i].nivel) / 5)} />
+				{
+					cats.map((c, i) => {
+						const [x, y] = at(i, (R * c.nivel) / 5);
+						return (
+							<g class="pt">
+								<title>{`${name(c)}: ${c.nivel} · ${escala[String(c.nivel)]}`}</title>
+								<circle class="mark" cx={x} cy={y} r="5.5" />
+							</g>
+						);
+					})
+				}
+				{
+					cats.map((c, i) => {
+						const l = label(i, name(c));
+						return (
+							<g class="axis" data-cat={i} role="button" tabindex="0" aria-label={name(c)}>
+								<text x={l.x} y={l.y} style={`text-anchor: ${l.anchor}`}>
+									{l.lines.map((line, k) => <tspan x={l.x} dy={k === 0 ? 0 : 16}>{line}</tspan>)}
+								</text>
+							</g>
+						);
+					})
+				}
+			</svg>
+		</figure>
+
+		<div class="panels">
+			{
+				cats.map((c, i) => (
+					<section class="cat" data-panel={i} hidden={i !== 0}>
+						<h4>
+							{name(c)}
+							<span class="count">{c.subcategorias.length} {t.sub} · {c.habilidades} {t.skills}</span>
+						</h4>
+						{
+							c.subcategorias.map((s) => (
+								<div class="sub">
+									<p class="subname">{s.nome}</p>
+									<ul class="sk-list">
+										{
+											s.habilidades.map((h) => (
+												<li class:list={['sk', { prov: h.provisorio }]}>
+													<button type="button" class="sk-btn" aria-expanded="false">
+														<span class="sk-name">{lang === 'pt' ? h.nome_pt : (h.nome_en ?? h.nome_pt)}</span>
+														<span class="dots" title={`${h.nivel} · ${escala[String(h.nivel)]}`}>
+															{[1, 2, 3, 4, 5].map((d) => <span class:list={['d', { on: d <= h.nivel }]} />)}
+														</span>
+													</button>
+													<div class="detail" hidden>
+														<p class="lvl">
+															{h.nivel} · {escala[String(h.nivel)]}
+															{h.provisorio && <em> · {t.prov}</em>}
+														</p>
+														{
+															h.evidencias.length === 0 ? (
+																<p class="none">{t.none}</p>
+															) : (
+																<ul class="ev">
+																	{h.evidencias.map((e) => (
+																		<li>
+																			<strong>
+																				{e.link || e.secao ? <a href={e.link ?? e.secao}>{e.experiencia}</a> : e.experiencia}
+																			</strong>
+																			<span class="ctx">{t.ctx[e.contexto as keyof typeof t.ctx]}</span>
+																			<span class="txt">{e.descricao}</span>
+																		</li>
+																	))}
+																</ul>
+															)
+														}
+														{h.link_lightcast && <a class="lc" href={h.link_lightcast} rel="noopener">Lightcast ↗</a>}
+													</div>
+												</li>
+											))
+										}
+									</ul>
+								</div>
+							))
+						}
+					</section>
+				))
+			}
+		</div>
+	</div>
+
+	<p class="fonte">
+		{t.fonte}
+		<a href={mapa.fonte.url} rel="noopener">{mapa.fonte.nome} ↗</a>
+	</p>
+	<p class="scale">
+		<span>{t.scale}</span>
+		{Object.entries(escala).filter(([k]) => k !== '0').map(([k, v]) => <span><strong>{k}</strong> {v}</span>)}
+	</p>
+</div>
+
+<script>
+	const root = document.getElementById('skills');
+	const show = (i: string) => {
+		root?.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== i));
+		root?.querySelectorAll<SVGElement>('.axis').forEach((a) => a.classList.toggle('on', a.dataset.cat === i));
+	};
+	root?.querySelectorAll<SVGElement>('.axis').forEach((a) => {
+		a.addEventListener('click', () => show(a.dataset.cat ?? '0'));
+		a.addEventListener('keydown', (e) => {
+			if ((e as KeyboardEvent).key === 'Enter' || (e as KeyboardEvent).key === ' ') show(a.dataset.cat ?? '0');
+		});
+	});
+	root?.querySelectorAll<HTMLButtonElement>('.sk-btn').forEach((b) =>
+		b.addEventListener('click', () => {
+			const open = b.getAttribute('aria-expanded') === 'true';
+			b.setAttribute('aria-expanded', String(!open));
+			const d = b.nextElementSibling as HTMLElement | null;
+			if (d) d.hidden = open;
+		}),
+	);
+	show('0');
+</script>
+
+<style>
+	.skills { margin-top: clamp(3rem, 6vw, 4.5rem); }
+	header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1.5rem; }
+	header h3 { color: var(--accent); }
+	header p { color: var(--muted); }
+	.draft { margin-top: 0.5rem; font-family: var(--mono); font-size: 0.72rem; color: #8a5a00; }
+	.layout {
+		display: grid;
+		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+		align-items: start;
+		gap: clamp(1.5rem, 4vw, 3.5rem);
+		margin-top: 1.5rem;
+	}
+	svg { display: block; width: 100%; height: auto; }
+	.chart { margin: 0; }
+	.grid polygon, .grid line { fill: none; stroke: var(--line); stroke-width: 1; }
+	.grid polygon:last-of-type { stroke: var(--muted); stroke-opacity: 0.5; }
+	.ticks text { font-family: var(--mono); font-size: 10px; fill: var(--muted); }
+	.shape { fill: var(--accent); fill-opacity: 0.16; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+	.mark { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+	.axis { cursor: pointer; }
+	.axis text { font-family: var(--sans); font-size: 15px; fill: var(--ink); }
+	.axis:hover text, .axis.on text { fill: var(--accent); font-weight: 600; }
+	.axis:focus-visible { outline: 2px solid var(--accent); }
+
+	.cat h4 { font-family: var(--serif); font-size: 1.4rem; font-weight: 500; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; }
+	.count { font-family: var(--mono); font-size: 0.7rem; font-weight: 400; color: var(--muted); }
+	.sub { margin-top: 1.1rem; }
+	.subname { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 0.25rem; }
+	.sk-list { list-style: none; padding: 0; margin: 0; }
+	.sk { border-bottom: 1px solid var(--line-soft); }
+	.sk-btn { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 1rem; width: 100%; padding: 0.45rem 0; cursor: pointer; }
+	.sk-btn:hover .sk-name { color: var(--accent); }
+	.sk-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	.sk-name { font-family: var(--serif); font-size: 1.05rem; color: var(--ink); }
+	.dots { display: flex; gap: 0.25rem; }
+	.d { width: 0.58rem; height: 0.58rem; border-radius: 50%; background: var(--line); }
+	.d.on { background: var(--accent); }
+	.sk.prov .d.on { background: transparent; box-shadow: inset 0 0 0 1.5px var(--accent); }
+	.detail { padding: 0.2rem 0 0.8rem; font-size: 0.95rem; }
+	.lvl { font-family: var(--mono); font-size: 0.7rem; color: var(--accent); }
+	.lvl em { color: #8a5a00; font-style: normal; }
+	.ev { list-style: none; padding: 0; margin: 0.4rem 0 0; display: grid; gap: 0.5rem; }
+	.ev li { display: grid; gap: 0.1rem; }
+	.ev strong { font-weight: 600; }
+	.ctx { font-family: var(--mono); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+	.txt { color: var(--ink-soft); }
+	.none { color: var(--muted); }
+	.lc { display: inline-block; margin-top: 0.5rem; font-family: var(--mono); font-size: 0.7rem; color: var(--accent); }
+
+	.fonte { margin-top: 1.5rem; font-size: 0.85rem; color: var(--muted); }
+	.fonte a { color: var(--accent); }
+	.scale { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; margin-top: 0.4rem; font-family: var(--mono); font-size: 0.68rem; color: var(--muted); }
+	.scale strong { font-weight: 500; color: var(--accent); }
+	@media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+</style>

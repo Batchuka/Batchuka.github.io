@@ -14,8 +14,9 @@ interface Props {
 	attr: 'cat' | 'sub';
 	aria: string;
 	larg?: number;
+	rotulos?: boolean; // números 1 a 5 nos anéis (desligado quando o valor é proporção, não nível)
 }
-const { eixos, attr, aria, larg = 612 } = Astro.props;
+const { eixos, attr, aria, larg = 612, rotulos = true } = Astro.props;
 
 const cx = 300;
 const cy = 235;
@@ -51,9 +52,13 @@ const dataAttr = (chave: string) => ({ [`data-${attr}`]: chave });
 		{[1, 2, 3, 4, 5].map((l) => <polygon points={pts(() => (R * l) / 5)} />)}
 		{eixos.map((_, i) => { const [x, y] = at(i, R); return <line x1={cx} y1={cy} x2={x} y2={y} />; })}
 	</g>
-	<g class="ticks">
-		{[1, 2, 3, 4, 5].map((l) => <text x={cx + 6} y={cy - (R * l) / 5 + 4}>{l}</text>)}
-	</g>
+	{
+		rotulos && (
+			<g class="ticks">
+				{[1, 2, 3, 4, 5].map((l) => <text x={cx + 6} y={cy - (R * l) / 5 + 4}>{l}</text>)}
+			</g>
+		)
+	}
 	<polygon class="shape" points={pts((i) => (R * eixos[i].valor) / 5)} />
 	{
 		eixos.map((e, i) => {

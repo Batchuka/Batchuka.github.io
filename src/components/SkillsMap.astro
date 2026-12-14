@@ -22,6 +22,7 @@ const t = {
 		scale: 'Escala:',
 		draft: 'Pré-visualização: inclui níveis ainda não confirmados (tracejados).',
 		none: 'Sem descrição ainda.',
+		outras: 'Outras subcategorias',
 		prov: 'a confirmar',
 		ctx: { profissional: 'profissional', academico: 'acadêmico', pessoal: 'projeto pessoal', nao_classificado: '—' },
 	},
@@ -35,6 +36,7 @@ const t = {
 		scale: 'Scale:',
 		draft: 'Preview: includes levels not yet confirmed (dashed).',
 		none: 'No description yet.',
+		outras: 'Other subcategories',
 		prov: 'to confirm',
 		ctx: { profissional: 'professional', academico: 'academic', pessoal: 'personal project', nao_classificado: '—' },
 	},
@@ -43,6 +45,25 @@ const t = {
 const cats = mapa.categorias;
 const escala = mapa.escala as Record<string, string>;
 const name = (c: (typeof cats)[number]) => (lang === 'pt' ? c.nome_pt : c.nome_en);
+/*
+ * Subcategorias com uma habilidade só viram ruído (TI tem 20, quase todas com 1 ou 2): as de habilidade única se juntam
+ * num grupo "Outras subcategorias"; a subcategoria de origem fica na dica de cada etiqueta.
+ */
+type Hab = (typeof cats)[number]['subcategorias'][number]['habilidades'][number] & { sub: string };
+const grupos = cats.map((c) => {
+	const marca = (s: (typeof c.subcategorias)[number]): { nome: string; nivel: number; habilidades: Hab[] } => ({
+		nome: s.nome,
+		nivel: s.nivel,
+		habilidades: s.habilidades.map((h) => ({ ...h, sub: s.nome })),
+	});
+	const unicas = c.subcategorias.filter((s) => s.habilidades.length < 2);
+	if (unicas.length < 2) return c.subcategorias.map(marca);
+	const outras = unicas.flatMap((s) => marca(s).habilidades).sort((a, b) => b.nivel - a.nivel || a.nome_pt.localeCompare(b.nome_pt));
+	return [
+		...c.subcategorias.filter((s) => s.habilidades.length >= 2).map(marca),
+		{ nome: t.outras, nivel: Math.max(...outras.map((h) => h.nivel)), habilidades: outras },
+	];
+});
 const eixosCat = cats.map((c, i) => ({
 	label: name(c),
 	valor: c.nivel,
@@ -69,11 +90,11 @@ const eixosCat = cats.map((c, i) => ({
 					<section class="cat" data-panel={i} hidden={i !== 0}>
 						<h4>
 							{name(c)}
-							<span class="count">{c.subcategorias.length} {t.sub} · {c.habilidades} {t.skills}</span>
+							<span class="count">{c.habilidades} {t.skills}</span>
 						</h4>
 						<div class="wall">
 							{
-								c.subcategorias.map((s, j) => (
+								grupos[i].map((s, j) => (
 									<details class="group" name={`sub-${i}`} open={j === 0}>
 										<summary>
 											<span class="gname">{s.nome}</span>
@@ -92,7 +113,7 @@ const eixosCat = cats.map((c, i) => ({
 														class:list={['tag', `l${h.nivel}`, { prov: h.provisorio }]}
 														data-skill={`${i}-${j}-${k}`}
 														aria-expanded="false"
-														title={`${h.nivel} · ${escala[String(h.nivel)]}`}
+														title={`${h.nivel} · ${escala[String(h.nivel)]} · ${h.sub}`}
 													>
 														{lang === 'pt' ? h.nome_pt : (h.nome_en ?? h.nome_pt)}
 													</button>

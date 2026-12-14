@@ -11,34 +11,37 @@ const arquivos = import.meta.glob('../data/skills-lightcast.json', { eager: true
 const mapa: any = Object.values(arquivos)[0] ?? { categorias: [], escala: {}, fonte: { nome: '', url: '' } };
 import { getLangFromUrl } from '../i18n/ui';
 import Radar from './Radar.astro';
+import { treemap } from '../lib/treemap';
 
 const lang = getLangFromUrl(Astro.url);
 const t = {
 	pt: {
 		title: 'Mapa de habilidades',
-		lead: 'Organizado pela taxonomia da Lightcast. Clique numa área e depois numa habilidade.',
-		chart: 'Gráfico de aranha com o nível em cada categoria da Lightcast, de 1 a 5.',
+		lead: 'Organizado pela taxonomia da Lightcast. Clique numa área, depois num bloco e numa habilidade.',
+		chart: 'Gráfico de aranha: quanto mais subcategorias da Lightcast eu cubro em cada categoria, mais alto o eixo.',
+		cobre: 'subcategorias cobertas',
+		mapaDe: 'O tamanho de cada bloco soma as habilidades da subcategoria, e cada uma pesa mais quanto maior o meu nível nela. Clique num bloco.',
 		sub: 'subcategorias',
 		skills: 'habilidades',
 		fonte: 'As categorias e subcategorias são da taxonomia Open Skills da Lightcast; os níveis e as descrições são meus.',
 		scale: 'Escala:',
 		draft: 'Pré-visualização: inclui níveis ainda não confirmados (tracejados).',
 		none: 'Sem descrição ainda.',
-		outras: 'Outras subcategorias',
 		prov: 'a confirmar',
 		ctx: { profissional: 'profissional', academico: 'acadêmico', pessoal: 'projeto pessoal', nao_classificado: '—' },
 	},
 	en: {
 		title: 'Skill map',
-		lead: 'Organized by the Lightcast taxonomy. Click an area, then a skill.',
-		chart: 'Radar chart with the level in each Lightcast category, from 1 to 5.',
+		lead: 'Organized by the Lightcast taxonomy. Click an area, then a block and a skill.',
+		chart: 'Radar chart: the more Lightcast subcategories I cover in a category, the taller the axis.',
+		cobre: 'subcategories covered',
+		mapaDe: 'Each block adds up the skills in the subcategory, and each weighs more the higher my level. Click a block.',
 		sub: 'subcategories',
 		skills: 'skills',
 		fonte: 'Categories and subcategories come from the Lightcast Open Skills taxonomy; levels and descriptions are mine.',
 		scale: 'Scale:',
 		draft: 'Preview: includes levels not yet confirmed (dashed).',
 		none: 'No description yet.',
-		outras: 'Other subcategories',
 		prov: 'to confirm',
 		ctx: { profissional: 'professional', academico: 'academic', pessoal: 'personal project', nao_classificado: '—' },
 	},
@@ -47,31 +50,29 @@ const t = {
 const cats = mapa.categorias;
 const escala = mapa.escala as Record<string, string>;
 const name = (c: (typeof cats)[number]) => (lang === 'pt' ? c.nome_pt : c.nome_en);
-/*
- * Subcategorias com uma habilidade só viram ruído (TI tem 20, quase todas com 1 ou 2): as de habilidade única se juntam
- * num grupo "Outras subcategorias"; a subcategoria de origem fica na dica de cada etiqueta.
- */
 type Hab = (typeof cats)[number]['subcategorias'][number]['habilidades'][number] & { sub: string };
-const grupos = cats.map((c) => {
-	const marca = (s: (typeof c.subcategorias)[number]): { nome: string; nivel: number; habilidades: Hab[] } => ({
+const grupos = cats.map((c) =>
+	c.subcategorias.map((s: (typeof c.subcategorias)[number]) => ({
 		nome: s.nome,
 		nivel: s.nivel,
-		habilidades: s.habilidades.map((h) => ({ ...h, sub: s.nome })),
-	});
-	const unicas = c.subcategorias.filter((s) => s.habilidades.length < 2);
-	if (unicas.length < 2) return c.subcategorias.map(marca);
-	const outras = unicas.flatMap((s) => marca(s).habilidades).sort((a, b) => b.nivel - a.nivel || a.nome_pt.localeCompare(b.nome_pt));
-	return [
-		...c.subcategorias.filter((s) => s.habilidades.length >= 2).map(marca),
-		{ nome: t.outras, nivel: Math.max(...outras.map((h) => h.nivel)), habilidades: outras },
-	];
-});
+		habilidades: s.habilidades.map((h) => ({ ...h, sub: s.nome })) as Hab[],
+	})),
+);
+const maxCobertura = Math.max(1, ...cats.map((c) => c.cobertura));
 const eixosCat = cats.map((c, i) => ({
 	label: name(c),
-	valor: c.nivel,
+	valor: Math.max(0.4, (5 * c.cobertura) / maxCobertura),
 	chave: String(i),
-	dica: `${name(c)}: ${c.nivel} · ${escala[String(c.nivel)]}`,
+	dica: `${name(c)}: ${c.cobertura} ${t.cobre}`,
 }));
+/* o mapa de blocos de cada categoria: tamanho = soma dos pesos das habilidades (o peso cresce com o nível) */
+const blocos = grupos.map((g) =>
+	treemap(
+		g.map((s) => ({ item: s, valor: s.habilidades.reduce((n, h) => n + (h.peso ?? 1), 0) })),
+		100,
+		58,
+	),
+);
 ---
 
 <div class="skills" id="skills">
@@ -83,7 +84,7 @@ const eixosCat = cats.map((c, i) => ({
 
 	<div class="layout">
 		<figure class="chart">
-			<Radar eixos={eixosCat} attr="cat" aria={t.chart} />
+			<Radar eixos={eixosCat} attr="cat" aria={t.chart} rotulos={false} />
 		</figure>
 
 		<div class="panels">
@@ -92,69 +93,77 @@ const eixosCat = cats.map((c, i) => ({
 					<section class="cat" data-panel={i} hidden={i !== 0}>
 						<h4>
 							{name(c)}
-							<span class="count">{c.habilidades} {t.skills}</span>
+							<span class="count">{c.cobertura} {t.cobre} · {c.habilidades} {t.skills}</span>
 						</h4>
-						<div class="wall">
+						<p class="how">{t.mapaDe}</p>
+						<div class="tm">
 							{
-								grupos[i].map((s, j) => (
-									<details class="group" name={`sub-${i}`} open={j === 0}>
-										<summary>
-											<span class="gname">{s.nome}</span>
-											<span class="gmeta">
-												<span class="gn">{s.habilidades.length}</span>
-												<span class="dots" title={`${s.nivel} · ${escala[String(s.nivel)]}`}>
-													{[1, 2, 3, 4, 5].map((d) => <span class:list={['d', { on: d <= s.nivel }]} />)}
-												</span>
-											</span>
-										</summary>
-										<div class="tags">
-											{
-												s.habilidades.map((h, k) => (
-													<button
-														type="button"
-														class:list={['tag', `l${h.nivel}`, { prov: h.provisorio }]}
-														data-skill={`${i}-${j}-${k}`}
-														aria-expanded="false"
-														title={`${h.nivel} · ${escala[String(h.nivel)]} · ${h.sub}`}
-													>
-														{lang === 'pt' ? h.nome_pt : (h.nome_en ?? h.nome_pt)}
-													</button>
-												))
-											}
-										</div>
-										<div class="detail-box" hidden>
-											{
-												s.habilidades.map((h, k) => (
-													<div class="detail" data-detail={`${i}-${j}-${k}`} hidden>
-														<h5>{lang === 'pt' ? h.nome_pt : (h.nome_en ?? h.nome_pt)}</h5>
-														<p class="lvl">
-															{h.nivel} · {escala[String(h.nivel)]}
-															{h.provisorio && <em> · {t.prov}</em>}
-														</p>
-														{
-															h.evidencias.length === 0 ? (
-																<p class="none">{t.none}</p>
-															) : (
-																<ul class="ev">
-																	{h.evidencias.map((e) => (
-																		<li>
-																			<strong>{e.link || e.secao ? <a href={e.link ?? e.secao}>{e.experiencia}</a> : e.experiencia}</strong>
-																			<span class="ctx">{t.ctx[e.contexto as keyof typeof t.ctx]}</span>
-																			<span class="txt">{e.descricao}</span>
-																		</li>
-																	))}
-																</ul>
-															)
-														}
-														{h.link_lightcast && <a class="lc" href={h.link_lightcast} rel="noopener">Lightcast ↗</a>}
-													</div>
-												))
-											}
-										</div>
-									</details>
+								blocos[i].map((b, j) => (
+									<button
+										type="button"
+										class:list={['bloco', `l${b.item.nivel}`]}
+										data-sub={`${i}-${j}`}
+										aria-expanded="false"
+										style={`left:${b.x}%;top:${(b.y / 58) * 100}%;width:${b.w}%;height:${(b.h / 58) * 100}%`}
+										title={`${b.item.nome} · ${b.item.habilidades.length} ${t.skills} · ${b.item.nivel} · ${escala[String(b.item.nivel)]}`}
+									>
+										<span class="bn">{b.item.nome}</span>
+										<span class="bc">{b.item.habilidades.length}</span>
+									</button>
 								))
 							}
 						</div>
+						{
+							grupos[i].map((s, j) => (
+								<div class="sub" data-subpanel={`${i}-${j}`} hidden>
+									<h5 class="subt">{s.nome}</h5>
+									<div class="tags">
+										{
+											s.habilidades.map((h, k) => (
+												<button
+													type="button"
+													class:list={['tag', `l${h.nivel}`, { prov: h.provisorio }]}
+													data-skill={`${i}-${j}-${k}`}
+													aria-expanded="false"
+													title={`${h.nivel} · ${escala[String(h.nivel)]} · ${h.sub}`}
+												>
+													{lang === 'pt' ? h.nome_pt : (h.nome_en ?? h.nome_pt)}
+												</button>
+											))
+										}
+									</div>
+									<div class="detail-box" hidden>
+										{
+											s.habilidades.map((h, k) => (
+												<div class="detail" data-detail={`${i}-${j}-${k}`} hidden>
+													<h5>{lang === 'pt' ? h.nome_pt : (h.nome_en ?? h.nome_pt)}</h5>
+													<p class="lvl">
+														{h.nivel} · {escala[String(h.nivel)]}
+														{h.provisorio && <em> · {t.prov}</em>}
+													</p>
+													{
+														h.evidencias.length === 0 ? (
+															<p class="none">{t.none}</p>
+														) : (
+															<ul class="ev">
+																{h.evidencias.map((e) => (
+																	<li>
+																		<strong>{e.link || e.secao ? <a href={e.link ?? e.secao}>{e.experiencia}</a> : e.experiencia}</strong>
+																		<span class="ctx">{t.ctx[e.contexto as keyof typeof t.ctx]}</span>
+																		<span class="txt">{e.descricao}</span>
+																	</li>
+																))}
+															</ul>
+														)
+													}
+													{h.link_lightcast && <a class="lc" href={h.link_lightcast} rel="noopener">Lightcast ↗</a>}
+												</div>
+											))
+										}
+									</div>
+								</div>
+							))
+						}
 					</section>
 				))
 			}
@@ -162,7 +171,7 @@ const eixosCat = cats.map((c, i) => ({
 	</div>
 
 	<p class="fonte">
-		{t.fonte}
+		{t.fonte}{' '}
 		<a href={mapa.fonte.url} rel="noopener">{mapa.fonte.nome} ↗</a>
 	</p>
 	<p class="scale">
@@ -177,8 +186,18 @@ const eixosCat = cats.map((c, i) => ({
 		root?.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== i));
 		root?.querySelectorAll<SVGElement>('.axis[data-cat]').forEach((a) => a.classList.toggle('on', a.dataset.cat === i));
 	};
+	const showSub = (bloco: HTMLElement) => {
+		const painel = bloco.closest<HTMLElement>('.cat');
+		const aberta = bloco.getAttribute('aria-expanded') === 'true';
+		painel?.querySelectorAll<HTMLElement>('.bloco').forEach((x) => x.setAttribute('aria-expanded', 'false'));
+		painel?.querySelectorAll<HTMLElement>('.sub').forEach((x) => (x.hidden = true));
+		if (aberta) return;
+		bloco.setAttribute('aria-expanded', 'true');
+		const alvo = painel?.querySelector<HTMLElement>(`[data-subpanel="${bloco.dataset.sub}"]`);
+		if (alvo) alvo.hidden = false;
+	};
 	const showSkill = (tag: HTMLElement) => {
-		const grupo = tag.closest<HTMLElement>('.group');
+		const grupo = tag.closest<HTMLElement>('.sub');
 		const aberta = tag.getAttribute('aria-expanded') === 'true';
 		grupo?.querySelectorAll<HTMLElement>('.tag').forEach((x) => x.setAttribute('aria-expanded', 'false'));
 		grupo?.querySelectorAll<HTMLElement>('[data-detail]').forEach((d) => (d.hidden = true));
@@ -197,6 +216,7 @@ const eixosCat = cats.map((c, i) => ({
 			if (k === 'Enter' || k === ' ') go();
 		});
 	});
+	root?.querySelectorAll<HTMLElement>('.bloco').forEach((b) => b.addEventListener('click', () => showSub(b)));
 	root?.querySelectorAll<HTMLElement>('.tag').forEach((b) => b.addEventListener('click', () => showSkill(b)));
 	showCat('0');
 </script>
@@ -217,21 +237,22 @@ const eixosCat = cats.map((c, i) => ({
 	.chart { margin: 0; }
 	.cat h4 { font-family: var(--serif); font-size: 1.4rem; font-weight: 500; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; }
 	.count { font-family: var(--mono); font-size: 0.7rem; font-weight: 400; color: var(--muted); }
-	.wall { margin-top: 0.8rem; border-top: 1px solid var(--line); }
-	.group { border-bottom: 1px solid var(--line); }
-	.group summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.6rem 0; }
-	.group summary::-webkit-details-marker { display: none; }
-	.group summary::before { content: '+'; font-family: var(--mono); color: var(--accent); width: 1rem; flex: none; }
-	.group[open] summary::before { content: '–'; }
-	.group summary:hover .gname { color: var(--accent); }
-	.group summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-	.gname { flex: 1; font-family: var(--serif); font-size: 1.05rem; color: var(--ink); }
-	.gmeta { display: flex; align-items: center; gap: 0.8rem; }
-	.gn { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
-	.dots { display: flex; gap: 0.25rem; }
-	.d { width: 0.58rem; height: 0.58rem; border-radius: 50%; background: var(--line); }
-	.d.on { background: var(--accent); }
-	.tags { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0 0 0.8rem 1rem; }
+	.how { margin-top: 0.4rem; font-size: 0.85rem; color: var(--muted); }
+	.tm { position: relative; width: 100%; aspect-ratio: 100 / 58; margin-top: 0.8rem; border-radius: 6px; overflow: hidden; background: var(--line); }
+	.bloco { all: unset; box-sizing: border-box; position: absolute; cursor: pointer; padding: 0.4rem 0.55rem; overflow: hidden; border: 2px solid var(--bg); display: flex; flex-direction: column; gap: 0.1rem; font-family: var(--sans); font-size: 0.8rem; line-height: 1.25; color: var(--ink); }
+	.bloco.l1 { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+	.bloco.l2 { background: color-mix(in srgb, var(--accent) 32%, var(--surface)); }
+	.bloco.l3 { background: color-mix(in srgb, var(--accent) 52%, var(--surface)); }
+	.bloco.l4 { background: color-mix(in srgb, var(--accent) 76%, var(--surface)); color: var(--accent-ink); }
+	.bloco.l5 { background: var(--accent); color: var(--accent-ink); }
+	.bloco:hover { filter: brightness(0.94); }
+	.bloco[aria-expanded='true'] { outline: 3px solid var(--ink); outline-offset: -3px; }
+	.bloco:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+	.bn { font-weight: 600; }
+	.bc { font-family: var(--mono); font-size: 0.65rem; opacity: 0.8; }
+	.sub { margin-top: 1rem; }
+	.subt { font-family: var(--serif); font-size: 1.1rem; font-weight: 500; margin: 0 0 0.5rem; }
+	.tags { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0 0 0.8rem; }
 	.tag { all: unset; box-sizing: border-box; cursor: pointer; padding: 0.22rem 0.65rem; border-radius: 999px; border: 1.5px solid var(--accent); font-family: var(--sans); font-size: 0.9rem; line-height: 1.35; color: var(--ink); }
 	.tag.l1 { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 	.tag.l2 { background: color-mix(in srgb, var(--accent) 30%, transparent); }
@@ -242,7 +263,7 @@ const eixosCat = cats.map((c, i) => ({
 	.tag:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
 	.tag[aria-expanded='true'] { outline: 2px solid var(--ink); outline-offset: 2px; }
 	.tag:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-	.detail-box { margin: 0 0 0.9rem 1rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+	.detail-box { margin: 0 0 0.9rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
 	.detail h5 { font-family: var(--serif); font-size: 1.15rem; font-weight: 500; margin: 0; }
 	.lvl { font-family: var(--mono); font-size: 0.7rem; color: var(--accent); margin-top: 0.1rem; }
 	.lvl em { color: #8a5a00; font-style: normal; }

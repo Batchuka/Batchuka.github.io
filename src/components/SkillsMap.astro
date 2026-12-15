@@ -16,7 +16,7 @@ import { treemap } from '../lib/treemap';
 const lang = getLangFromUrl(Astro.url);
 const t = {
 	pt: {
-		title: 'Mapa de habilidades',
+		title: '01 / Mapa de habilidades',
 		lead: 'Organizado pela taxonomia da Lightcast. Clique numa área, depois num bloco e numa habilidade.',
 		chart: 'Gráfico de aranha: quanto mais subcategorias da Lightcast eu cubro em cada categoria, mais alto o eixo.',
 		cobre: 'subcategorias cobertas',
@@ -24,14 +24,16 @@ const t = {
 		sub: 'subcategorias',
 		skills: 'habilidades',
 		fonte: 'As categorias e subcategorias são da taxonomia Open Skills da Lightcast; os níveis e as descrições são meus.',
-		scale: 'Escala:',
-		draft: 'Pré-visualização: inclui níveis ainda não confirmados (tracejados).',
+		scale: 'Nível:',
+		menos: 'conheço',
+		niveis: ['Sei do que se trata: conheço o conceito, mas nunca usei.', 'Formação: estudei, em curso ou faculdade, sem uso real.', 'Projeto: usei num projeto, meu ou de estudo.', 'Experiência profissional: usei no trabalho, em produção.', 'Autonomia: decido, desenho e lidero outras pessoas nisso.'],
+		mais: 'autonomia',
 		none: 'Sem descrição ainda.',
 		prov: 'a confirmar',
 		ctx: { profissional: 'profissional', academico: 'acadêmico', pessoal: 'projeto pessoal', nao_classificado: '—' },
 	},
 	en: {
-		title: 'Skill map',
+		title: '01 / Skill map',
 		lead: 'Organized by the Lightcast taxonomy. Click an area, then a block and a skill.',
 		chart: 'Radar chart: the more Lightcast subcategories I cover in a category, the taller the axis.',
 		cobre: 'subcategories covered',
@@ -39,8 +41,10 @@ const t = {
 		sub: 'subcategories',
 		skills: 'skills',
 		fonte: 'Categories and subcategories come from the Lightcast Open Skills taxonomy; levels and descriptions are mine.',
-		scale: 'Scale:',
-		draft: 'Preview: includes levels not yet confirmed (dashed).',
+		scale: 'Level:',
+		menos: 'familiar',
+		niveis: ['Aware: I know the concept but have never used it.', 'Studied: coursework or a degree, no real use.', 'Project: used in a project, mine or for study.', 'Professional: used at work, in production.', 'Autonomous: I decide, design and lead others in it.'],
+		mais: 'autonomous',
 		none: 'No description yet.',
 		prov: 'to confirm',
 		ctx: { profissional: 'professional', academico: 'academic', pessoal: 'personal project', nao_classificado: '—' },
@@ -80,7 +84,6 @@ const blocos = grupos.map((g) =>
 		<h3 class="eyebrow">{t.title}</h3>
 		<p>{t.lead}</p>
 	</header>
-	{mapa.propostas_incluidas && <p class="draft">{t.draft}</p>}
 
 	<div class="layout">
 		<figure class="chart">
@@ -176,7 +179,7 @@ const blocos = grupos.map((g) =>
 	</p>
 	<p class="scale">
 		<span>{t.scale}</span>
-		{Object.entries(escala).filter(([k]) => k !== '0').map(([k, v]) => <span class="lg"><i class={`sw l${k}`}></i><strong>{k}</strong> {v}</span>)}
+		<span class="lg"><em>{t.menos}</em>{Object.entries(escala).filter(([k]) => k !== '0').map(([k, v]) => <i class={`sw l${k}`} data-tip={t.niveis[Number(k) - 1] ?? v} tabindex="0">{k}</i>)}<em>{t.mais}</em></span>
 	</p>
 </div>
 
@@ -226,25 +229,24 @@ const blocos = grupos.map((g) =>
 	header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1.5rem; }
 	header h3 { color: var(--accent); }
 	header p { color: var(--muted); }
-	.draft { margin-top: 0.5rem; font-family: var(--mono); font-size: 0.72rem; color: #8a5a00; }
 	.layout {
 		display: grid;
-		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-		align-items: start;
-		gap: clamp(1.5rem, 4vw, 3.5rem);
+		grid-template-columns: minmax(0, 1fr);
+		gap: clamp(1.5rem, 3vw, 2.5rem);
 		margin-top: 1.5rem;
 	}
-	.chart { margin: 0; }
+	.chart { margin: 0 auto; width: min(100%, 640px); }
 	.cat h4 { font-family: var(--serif); font-size: 1.4rem; font-weight: 500; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; }
 	.count { font-family: var(--mono); font-size: 0.7rem; font-weight: 400; color: var(--muted); }
 	.how { margin-top: 0.4rem; font-size: 0.85rem; color: var(--muted); }
+	.tm, .tags, .scale { --n1: #ead9a0; --n2: #bfd29b; --n3: #8fb98f; --n4: #4f8a6c; --n5: var(--accent); }
 	.tm { position: relative; width: 100%; aspect-ratio: 100 / 58; margin-top: 0.8rem; border-radius: 6px; overflow: hidden; background: var(--line); }
 	.bloco { all: unset; box-sizing: border-box; position: absolute; cursor: pointer; padding: 0.4rem 0.55rem; overflow: hidden; border: 2px solid var(--bg); display: flex; flex-direction: column; gap: 0.1rem; font-family: var(--sans); font-size: 0.8rem; line-height: 1.25; color: var(--ink); }
-	.bloco.l1 { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
-	.bloco.l2 { background: color-mix(in srgb, var(--accent) 32%, var(--surface)); }
-	.bloco.l3 { background: color-mix(in srgb, var(--accent) 52%, var(--surface)); }
-	.bloco.l4 { background: color-mix(in srgb, var(--accent) 76%, var(--surface)); color: var(--accent-ink); }
-	.bloco.l5 { background: var(--accent); color: var(--accent-ink); }
+	.bloco.l1 { background: var(--n1); }
+	.bloco.l2 { background: var(--n2); }
+	.bloco.l3 { background: var(--n3); }
+	.bloco.l4 { background: var(--n4); color: var(--accent-ink); }
+	.bloco.l5 { background: var(--n5); color: var(--accent-ink); }
 	.bloco:hover { filter: brightness(0.94); }
 	.bloco[aria-expanded='true'] { outline: 3px solid var(--ink); outline-offset: -3px; }
 	.bloco:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
@@ -254,11 +256,11 @@ const blocos = grupos.map((g) =>
 	.subt { font-family: var(--serif); font-size: 1.1rem; font-weight: 500; margin: 0 0 0.5rem; }
 	.tags { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0 0 0.8rem; }
 	.tag { all: unset; box-sizing: border-box; cursor: pointer; padding: 0.22rem 0.65rem; border-radius: 999px; border: 1.5px solid var(--accent); font-family: var(--sans); font-size: 0.9rem; line-height: 1.35; color: var(--ink); }
-	.tag.l1 { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-	.tag.l2 { background: color-mix(in srgb, var(--accent) 30%, transparent); }
-	.tag.l3 { background: color-mix(in srgb, var(--accent) 52%, transparent); }
-	.tag.l4 { background: color-mix(in srgb, var(--accent) 78%, transparent); color: var(--accent-ink); }
-	.tag.l5 { background: var(--accent); color: var(--accent-ink); }
+	.tag.l1 { background: var(--n1); }
+	.tag.l2 { background: var(--n2); }
+	.tag.l3 { background: var(--n3); }
+	.tag.l4 { background: var(--n4); color: var(--accent-ink); }
+	.tag.l5 { background: var(--n5); color: var(--accent-ink); }
 	.tag.prov { border-style: dashed; }
 	.tag:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
 	.tag[aria-expanded='true'] { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -275,16 +277,19 @@ const blocos = grupos.map((g) =>
 	.none { color: var(--muted); }
 	.lc { display: inline-block; margin-top: 0.5rem; font-family: var(--mono); font-size: 0.7rem; color: var(--accent); }
 	.lg { display: inline-flex; align-items: center; gap: 0.3rem; }
-	.sw { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; border: 1.5px solid var(--accent); }
-	.sw.l1 { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-	.sw.l2 { background: color-mix(in srgb, var(--accent) 30%, transparent); }
-	.sw.l3 { background: color-mix(in srgb, var(--accent) 52%, transparent); }
-	.sw.l4 { background: color-mix(in srgb, var(--accent) 78%, transparent); }
-	.sw.l5 { background: var(--accent); }
+	.sw { display: inline-flex; align-items: center; justify-content: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; font-style: normal; font-size: 0.8rem; color: var(--ink); position: relative; cursor: help; }
+	.sw::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 0.5rem); left: 50%; transform: translateX(-50%); width: max-content; max-width: 16rem; padding: 0.4rem 0.6rem; border-radius: 5px; background: var(--ink); color: var(--bg); font-family: var(--sans); font-size: 0.8rem; line-height: 1.35; text-align: left; opacity: 0; pointer-events: none; transition: opacity 0.12s; z-index: 5; }
+	.sw:hover::after, .sw:focus-visible::after { opacity: 1; }
+	.sw.l4, .sw.l5 { color: var(--accent-ink); }
+	.lg { gap: 0.25rem; }
+	.lg em { font-style: normal; margin: 0 0.25rem; }
+	.sw.l1 { background: var(--n1); }
+	.sw.l2 { background: var(--n2); }
+	.sw.l3 { background: var(--n3); }
+	.sw.l4 { background: var(--n4); }
+	.sw.l5 { background: var(--n5); }
 
 	.fonte { margin-top: 1.5rem; font-size: 0.85rem; color: var(--muted); }
 	.fonte a { color: var(--accent); }
-	.scale { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; margin-top: 0.4rem; font-family: var(--mono); font-size: 0.68rem; color: var(--muted); }
-	.scale strong { font-weight: 500; color: var(--accent); }
-	@media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+	.scale { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.1rem; margin-top: 0.6rem; font-family: var(--mono); font-size: 0.78rem; color: var(--muted); }
 </style>

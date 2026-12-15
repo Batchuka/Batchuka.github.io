@@ -17,6 +17,7 @@ export const ui = {
 		'site.description':
 			'Portfólio de Matheus Corteletti Delfino: automação, backend orientado a eventos, ' +
 			'simulação e supervisão de processos.',
+		'nav.skills': 'Habilidades',
 		'nav.experience': 'Experiência',
 		'nav.research': 'Formação',
 		'nav.supervision': 'Atualmente',
@@ -29,6 +30,7 @@ export const ui = {
 		'site.description':
 			'Portfolio of Matheus Corteletti Delfino: automation, event-driven backends, ' +
 			'process simulation and supervision.',
+		'nav.skills': 'Skills',
 		'nav.experience': 'Experience',
 		'nav.research': 'Education',
 		'nav.supervision': 'Now',

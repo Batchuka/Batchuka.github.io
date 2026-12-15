@@ -10,7 +10,7 @@ const spec = `${lab}/spec-tennessee-eastman`;
 
 export const supervision = {
 	pt: {
-		eyebrow: '03 / Atualmente',
+		eyebrow: '04 / Atualmente',
 		title: 'Estude muito o que mais lhe interessa, da maneira mais indisciplinada, irreverente e original possível.',
 		cite: 'Richard Feynman',
 		lead: 'Uma planta química simulada, construída peça por peça, e a pergunta que ela levantou.',
@@ -77,7 +77,7 @@ export const supervision = {
 		},
 	},
 	en: {
-		eyebrow: '03 / Now',
+		eyebrow: '04 / Now',
 		title: 'Study hard what interests you the most in the most undisciplined, irreverent and original manner possible.',
 		cite: 'Richard Feynman',
 		lead: 'A simulated chemical plant, built piece by piece, and the question it raised.',

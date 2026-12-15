@@ -8,6 +8,7 @@ import { supervision } from '../data/supervision';
 import { getLangFromUrl } from '../i18n/ui';
 import { inline } from '../utils/inline';
 import Supervisao from './diagrams/Supervisao.astro';
+import LabCard from './LabCard.astro';
 import SectionHead from './SectionHead.astro';
 
 const lang = getLangFromUrl(Astro.url);
@@ -84,6 +85,8 @@ const copy = supervision[lang];
 										))}
 									</p>
 								</article>
+
+								<LabCard />
 							</Fragment>
 						)}
 					</div>

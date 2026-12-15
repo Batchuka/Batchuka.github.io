@@ -25,21 +25,21 @@ const n = eixos.length;
 const angle = (i: number) => -Math.PI / 2 + (2 * Math.PI * i) / n;
 const at = (i: number, r: number) => [cx + r * Math.cos(angle(i)), cy + r * Math.sin(angle(i))];
 const pts = (f: (i: number) => number) => eixos.map((_, i) => at(i, f(i)).map((v) => v.toFixed(1)).join(',')).join(' ');
-const curto = (t: string) => (t.length > 30 ? t.slice(0, 29) + '…' : t);
+const quebrar = (t: string, max = 17) => {
+	const linhas: string[] = [];
+	for (const w of t.split(' ')) {
+		const ult = linhas[linhas.length - 1];
+		if (ult !== undefined && (ult + ' ' + w).length <= max) linhas[linhas.length - 1] = ult + ' ' + w;
+		else linhas.push(w);
+	}
+	return linhas;
+};
 
 const label = (i: number, bruto: string) => {
-	const text = curto(bruto);
 	const [x, y] = at(i, R + 24);
 	const c = Math.cos(angle(i));
 	const anchor = Math.abs(c) < 0.2 ? 'middle' : c > 0 ? 'start' : 'end';
-	let lines = [text];
-	if (text.length > 14 && text.includes(' ')) {
-		const mid = text.length / 2;
-		const cut = [...text.matchAll(/ /g)]
-			.map((m) => m.index ?? 0)
-			.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0];
-		lines = [text.slice(0, cut), text.slice(cut + 1)];
-	}
+	const lines = quebrar(bruto);
 	const sn = Math.sin(angle(i));
 	const dy = sn < -0.5 ? -(lines.length - 1) * 16 : sn > 0.5 ? 10 : -((lines.length - 1) * 16) / 2 + 5;
 	return { x, y: y + dy, anchor, lines };

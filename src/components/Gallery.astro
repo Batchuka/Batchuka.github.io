@@ -136,19 +136,22 @@ const labelPos = (m: { x: number; y: number }) => {
 		stroke-linecap: round;
 	}
 
+	/* Seta amarela (a cor do rótulo) com contorno escuro: aparece sobre cabelo escuro e sobre fundo claro. */
 	.arrow .halo {
-		stroke: rgb(255 255 255 / 0.85);
-		stroke-width: 3.2;
+		stroke: var(--ink);
+		stroke-width: 2.6;
 	}
 
 	.arrow .line {
-		stroke: var(--ink);
-		stroke-width: 1.4;
+		stroke: var(--mark);
+		stroke-width: 1.2;
 	}
 
 	.arrow marker path {
-		fill: var(--ink);
-		stroke: none;
+		fill: var(--mark);
+		stroke: var(--ink);
+		stroke-width: 1.6;
+		stroke-linejoin: round;
 	}
 
 	/* Rótulo apoiado no começo da seta (posição vem do style inline). */

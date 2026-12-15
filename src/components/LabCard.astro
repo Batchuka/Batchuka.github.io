@@ -1,0 +1,116 @@
+---
+/* Cartão do Green Cinnamon Labs, logo depois do artigo na seção Atualmente. */
+import { home } from '../data/home';
+import { getLangFromUrl } from '../i18n/ui';
+
+const lang = getLangFromUrl(Astro.url);
+const { card } = home[lang].hero;
+---
+
+<a class="card" href={card.href}>
+	<span class="card-icon" aria-hidden="true">
+		<img src="/logos/green-cinnamon-labs.webp" alt="" />
+	</span>
+	<span class="card-body">
+		<span class="card-kicker">{card.kicker}</span>
+		<span class="card-title">{card.title}</span>
+		<span class="card-text">{card.text}</span>
+	</span>
+	<span class="card-arrow" aria-hidden="true">↗</span>
+</a>
+
+<style>
+	.card {
+		display: flex;
+		align-items: center;
+		gap: 1.75rem;
+		max-width: 48rem;
+		margin-top: 3.5rem;
+		padding: 1.75rem 2rem;
+		border-radius: 1.25rem;
+		background: radial-gradient(circle at 75% 0%, #24473c, var(--card) 60%);
+		color: var(--accent-ink);
+		text-decoration: none;
+		box-shadow: 0 24px 50px -24px rgb(23 49 42 / 0.55);
+		transition: transform 0.2s, box-shadow 0.2s;
+	}
+
+	.card:hover {
+		transform: translateY(-2px);
+		box-shadow: 0 30px 60px -24px rgb(23 49 42 / 0.65);
+	}
+
+	.card-icon {
+		flex: none;
+		padding-right: 1.75rem;
+		border-right: 1px solid rgb(255 255 255 / 0.12);
+	}
+
+	/* Ícone do Green Cinnamon Labs (o avatar da organização no GitHub). */
+	.card-icon img {
+		display: block;
+		width: 4.5rem;
+		height: 4.5rem;
+		border-radius: 0.6rem;
+	}
+
+	.card-body {
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		flex: 1;
+	}
+
+	.card-kicker {
+		font-family: var(--mono);
+		font-size: 0.7rem;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: rgb(241 239 232 / 0.7);
+	}
+
+	.card-title {
+		font-family: var(--serif);
+		font-size: clamp(1.6rem, 3.4vw, 2.5rem);
+		line-height: 1.05;
+		letter-spacing: -0.02em;
+	}
+
+	.card-text {
+		font-size: 1rem;
+		color: rgb(241 239 232 / 0.75);
+	}
+
+	.card-arrow {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 3.5rem;
+		height: 3.5rem;
+		border: 1px solid rgb(255 255 255 / 0.2);
+		border-radius: 50%;
+		font-size: 1.4rem;
+	}
+
+	@media (max-width: 560px) {
+		.card {
+			flex-wrap: wrap;
+			gap: 1.25rem;
+			padding: 1.5rem;
+		}
+
+		.card-icon {
+			padding-right: 0;
+			border-right: 0;
+		}
+
+		.card-icon img {
+			width: 3rem;
+			height: 3rem;
+		}
+
+		.card-arrow {
+			display: none;
+		}
+	}
+</style>

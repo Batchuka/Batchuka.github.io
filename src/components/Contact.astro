@@ -5,6 +5,7 @@
  */
 import { home } from '../data/home';
 import { site } from '../data/site';
+import { languages } from '../data/events';
 import { getLangFromUrl } from '../i18n/ui';
 import SectionHead from './SectionHead.astro';
 
@@ -53,6 +54,11 @@ const links = [
 			))
 		}
 	</ul>
+
+	<p class="langs">
+		<span class="label">{languages.label[lang]}</span>
+		<span>{languages.text[lang]}</span>
+	</p>
 </section>
 
 <style>
@@ -105,6 +111,15 @@ const links = [
 		stroke-width: 1.7;
 		stroke-linecap: round;
 		stroke-linejoin: round;
+	}
+
+	.langs {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.5rem 1.5rem;
+		margin-top: 2.5rem;
+		color: var(--muted);
 	}
 
 	.label {

@@ -59,12 +59,12 @@ export const home = {
 			],
 		},
 		experience: {
-			eyebrow: '02 / Experiência',
+			eyebrow: 'Experiência',
 			title: 'Uma boa abstração significa ignorar o detalhe certo no momento certo.',
 			cite: 'Mary Shaw',
 		},
 		research: {
-			eyebrow: '03 / Formação',
+			eyebrow: 'Formação',
 			title: 'O cientista estuda o que existe; o engenheiro cria o que nunca existiu.',
 			cite: 'Theodore von Kármán',
 			events: 'Eventos',
@@ -72,7 +72,7 @@ export const home = {
 			play: 'Assistir',
 		},
 		contact: {
-			eyebrow: '06 / Contato',
+			eyebrow: 'Contato',
 			title: 'Tem um problema difícil? Vamos conversar.',
 			labels: {
 				email: 'E-mail',
@@ -138,12 +138,12 @@ export const home = {
 			],
 		},
 		experience: {
-			eyebrow: '02 / Experience',
+			eyebrow: 'Experience',
 			title: 'Good abstraction is ignoring the right detail at the right times.',
 			cite: 'Mary Shaw',
 		},
 		research: {
-			eyebrow: '03 / Education',
+			eyebrow: 'Education',
 			title: 'A scientist studies what is, whereas an engineer creates what never was.',
 			cite: 'Theodore von Kármán',
 			events: 'Events',
@@ -151,7 +151,7 @@ export const home = {
 			play: 'Watch',
 		},
 		contact: {
-			eyebrow: '06 / Contact',
+			eyebrow: 'Contact',
 			title: 'Got a hard problem? Let’s talk.',
 			labels: {
 				email: 'Email',

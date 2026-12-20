@@ -34,6 +34,8 @@ A referência visual foi o site https://gabrielgreco.com: tipografia serifada gr
 
 - `src/data/site.ts`: nome, cargo, local e links (link vazio não aparece).
 - `src/data/home.ts`: todo o texto da página inicial, em PT e EN, agrupado por seção.
+- `src/data/sections.ts`: a ordem das seções. A barra lateral e os rótulos ("03 / ...") numeram por ela, então o rótulo de cada seção leva só o nome, sem número. O mapa e a linha do tempo entram na conta só quando os JSONs deles existem.
+- `src/components/SectionHead.astro`: o cabeçalho comum. Nas seções com citação (e na Trajetória, sem `title`), o nome da seção é o título grande e a citação fica embaixo, pequena e em itálico. Escala dos títulos: seção até 5,4rem, bloco (empresa, formação, passo) até 2,5rem, cartão dentro do bloco até 1,6rem; o leitor precisa ver o que está contido no quê.
 - `src/data/supervision.ts`: texto da seção Atualmente (os passos e a pesquisa). O PDF do artigo fica em `public/papers/` e é a versão submetida (`gajeiro-research/paper-ieee/main.pdf`); se o artigo for aceito, trocar pela versão final com o aviso de copyright do IEEE.
 - `src/components/SkillsMap.astro` (com `Radar.astro` e `src/lib/treemap.ts`): o mapa de habilidades, seção 01. Radar das categorias da Lightcast (altura = subcategorias cobertas), treemap das subcategorias (peso do nível 1/2/4/8/16), lista de habilidades. Os dados vêm de `src/data/skills-lightcast.json`, gerado por `python -m bancos exportar-portfolio` em Batchuka.carreira; o arquivo fica fora do git até os níveis serem confirmados, e sem ele o mapa e o item do menu não aparecem.
 - `src/data/events.ts`: eventos da seção de formação e os idiomas, que aparecem abaixo dos números do herói.

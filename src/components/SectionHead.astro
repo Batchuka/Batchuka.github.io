@@ -1,22 +1,47 @@
 ---
 /*
- * Cabeçalho comum das seções: rótulo numerado, título serifado grande e uma linha de apoio.
- * Com cite, o título é uma citação: entre aspas, um pouco menor, com o autor embaixo.
+ * Cabeçalho comum das seções: rótulo numerado, título serifado grande e uma linha de apoio. O
+ * número vem da ordem das seções (src/data/sections.ts), a mesma da barra lateral.
+ * Com cite, ou sem title, o título grande é o nome da seção (eyebrow) e o número fica sozinho no
+ * rótulo; a citação entra embaixo, menor e em itálico, só como enfeite, com o autor.
+ * Com title e sem cite, o rótulo é "02 / Nome" e o título é a frase.
  */
+import { sectionNum, type Section } from '../data/sections';
+
 interface Props {
+	section: Section;
 	eyebrow: string;
-	title: string;
+	title?: string;
 	lead?: string;
 	cite?: string;
 }
 
-const { eyebrow, title, lead, cite } = Astro.props;
+const { section, eyebrow, title, lead, cite } = Astro.props;
+const num = sectionNum(section);
 ---
 
 <header class="head">
-	<p class="eyebrow">{eyebrow}</p>
-	{cite ? <h2 class="quote">“{title}”</h2> : <h2>{title}</h2>}
-	{cite && <p class="cite">— {cite}</p>}
+	{
+		cite || !title ? (
+			<>
+				<p class="eyebrow">{num}</p>
+				<h2>{eyebrow}</h2>
+				{cite && (
+					<blockquote class="quote">
+						<p>“{title}”</p>
+						<footer class="cite">— {cite}</footer>
+					</blockquote>
+				)}
+			</>
+		) : (
+			<>
+				<p class="eyebrow">
+					{num} / {eyebrow}
+				</p>
+				<h2>{title}</h2>
+			</>
+		)
+	}
 	{lead && <p class="lead">{lead}</p>}
 </header>
 
@@ -34,15 +59,24 @@ const { eyebrow, title, lead, cite } = Astro.props;
 	}
 
 	.quote {
-		font-size: clamp(2.2rem, 4.6vw, 4rem);
-		line-height: 1.08;
-		letter-spacing: -0.025em;
+		margin: 2rem 0 0;
+		padding-left: 1.25rem;
+		border-left: 2px solid var(--accent);
+		max-width: 40rem;
+	}
+
+	.quote p {
+		font-family: var(--serif);
+		font-style: italic;
+		font-size: clamp(1.2rem, 1.8vw, 1.5rem);
+		line-height: 1.35;
+		color: var(--ink-soft);
 	}
 
 	.cite {
-		margin-top: 1.5rem;
+		margin-top: 0.75rem;
 		font-family: var(--mono);
-		font-size: 0.85rem;
+		font-size: 0.75rem;
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
 		color: var(--accent);

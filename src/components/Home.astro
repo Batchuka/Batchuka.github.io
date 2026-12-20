@@ -6,9 +6,8 @@ import Hero from './Hero.astro';
 import Research from './Research.astro';
 import Supervision from './Supervision.astro';
 import Timeline from './Timeline.astro';
-
 /* A linha do tempo só aparece com o JSON exportado do banco (fora do git; ver Timeline.astro). */
-const temLinha = Object.keys(import.meta.glob('../data/linha-do-tempo.json')).length > 0;
+import { temLinha } from '../data/sections';
 ---
 
 <Hero />

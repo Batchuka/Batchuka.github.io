@@ -12,11 +12,12 @@ const mapa: any = Object.values(arquivos)[0] ?? { categorias: [], escala: {}, fo
 import { getLangFromUrl } from '../i18n/ui';
 import Radar from './Radar.astro';
 import { treemap } from '../lib/treemap';
+import { sectionNum } from '../data/sections';
 
 const lang = getLangFromUrl(Astro.url);
 const t = {
 	pt: {
-		title: '01 / Mapa de habilidades',
+		title: 'Mapa de habilidades',
 		lead: 'Organizado pela taxonomia da Lightcast. Clique numa área, depois num bloco e numa habilidade.',
 		chart: 'Gráfico de aranha: quanto mais subcategorias da Lightcast eu cubro em cada categoria, mais alto o eixo.',
 		cobre: 'subcategorias cobertas',
@@ -33,7 +34,7 @@ const t = {
 		ctx: { profissional: 'profissional', academico: 'acadêmico', pessoal: 'projeto pessoal', nao_classificado: '—' },
 	},
 	en: {
-		title: '01 / Skill map',
+		title: 'Skill map',
 		lead: 'Organized by the Lightcast taxonomy. Click an area, then a block and a skill.',
 		chart: 'Radar chart: the more Lightcast subcategories I cover in a category, the taller the axis.',
 		cobre: 'subcategories covered',
@@ -81,7 +82,7 @@ const blocos = grupos.map((g) =>
 
 <div class="skills" id="skills">
 	<header>
-		<h3 class="eyebrow">{t.title}</h3>
+		<h3 class="eyebrow">{sectionNum('skills')} / {t.title}</h3>
 		<p>{t.lead}</p>
 	</header>
 

@@ -1,147 +1,204 @@
 ---
-/* Abertura da página: título grande, marca-texto, parágrafo, cartão do laboratório e números. */
+/*
+ * Abertura (item "Sobre" do menu): sem título de seção. O h1 é o nome e a idade, em letra pequena,
+ * com o cargo, o local e a cidadania embaixo (o único lugar do site onde aparecem), e a frase é
+ * o título do bloco. O bloco se ajusta à largura disponível (container query): largo, as duas
+ * colunas de cards (os números e o perfil) ficam à direita do texto; senão, embaixo.
+ */
 import { home } from '../data/home';
-import { temMapa } from '../data/sections';
+import { visivel, type Section } from '../data/sections';
 import { site } from '../data/site';
 import { getLangFromUrl } from '../i18n/ui';
-import Skills from './SkillsMap.astro';
 
 const lang = getLangFromUrl(Astro.url);
 const { hero, stats } = home[lang];
+
+/* Idade no dia do build, a partir do mês e ano de nascimento (site.birth). */
+function idade(birth: string) {
+	const [ano, mes] = birth.split('-').map(Number);
+	const hoje = new Date();
+	return hoje.getFullYear() - ano - (hoje.getMonth() + 1 < mes ? 1 : 0);
+}
+const anos = site.birth ? `${idade(site.birth)} ${lang === 'pt' ? 'anos' : 'years old'}` : '';
 ---
 
-<section class="hero" id="top">
-	<p class="eyebrow">{site.name} / {site.role[lang]}</p>
-	<h1>{hero.title}</h1>
-	<p class="mark"><span>{hero.mark}</span></p>
-	<p class="lead">{hero.lead}</p>
+<section class="hero" id="intro">
+	<div class="grid">
+		<div class="text">
+			<h1 class="who">
+				<span class="eyebrow">{site.name}{anos && ` · ${anos}`}</span>
+				<span class="role">{site.role[lang]}</span>
+			</h1>
+			<ul class="facts">
+				<li><span class="dot" aria-hidden="true"></span>{site.place[lang]}</li>
+				<li><span class="flag" aria-hidden="true"></span>{site.citizenship[lang]}</li>
+			</ul>
+			<p class="headline">{hero.title}</p>
+			<p class="lead">{hero.lead}</p>
 
-	{'caption' in hero && hero.caption && <p class="caption">{hero.caption}</p>}
+			{'caption' in hero && hero.caption && <p class="caption">{hero.caption}</p>}
 
-	<p class="actions">
-		<a class="text-link soft" href={hero.secondary.href}>{hero.secondary.text}</a>
-	</p>
+			<p class="actions">
+				<a class="text-link soft" href={hero.secondary.href}>{hero.secondary.text}</a>
+			</p>
+		</div>
 
-	<div class="stats">
-		<ul>
-			{
-				stats.items.map((s) => (
-					<li>
-						<span class="value">{s.value}</span>
-						<span class="text">{s.text}</span>
-						<a href={s.href} data-profile-open={'profile' in s ? '' : undefined}>
-							{s.link} {s.href.startsWith('#') ? '↓' : '↗'}
-						</a>
-					</li>
-				))
-			}
-		</ul>
-		{'note' in stats && stats.note && <p class="note">↳ {stats.note}</p>}
-		{temMapa && <Skills />}
+		<div class="stats">
+			<ul style={`--linhas:${Math.max(...stats.columns.map((c) => c.length))}`}>
+				{
+					stats.columns.flat().map((it) => {
+						const temLink =
+							'href' in it && (!('section' in it) || visivel(it.section as Section));
+						return (
+							<li>
+								<span class="value">{it.value}</span>
+								<span class="text-s">{it.text}</span>
+								{temLink && <a href={it.href}>{it.link} ↓</a>}
+							</li>
+						);
+					})
+				}
+			</ul>
+		</div>
 	</div>
 </section>
 
 <style>
 	.hero {
-		padding-block: clamp(5rem, 11vw, 9.5rem) clamp(3rem, 6vw, 5rem);
+		container-type: inline-size;
+		padding-block: clamp(3.5rem, 8vw, 6.5rem) clamp(4rem, 9vw, 7rem);
 	}
 
-	h1 {
-		margin-top: 2.5rem;
-		max-width: 15ch;
-		font-size: clamp(3.2rem, 8.5vw, 7.6rem);
-		line-height: 0.92;
-		letter-spacing: -0.045em;
+	.grid {
+		display: grid;
+		gap: clamp(2.5rem, 5cqi, 3.5rem);
 	}
 
-	.mark {
-		margin-top: 2.5rem;
-		font-family: var(--mono);
-		font-size: 1.05rem;
+	/* O h1 da página: o nome (e a idade) em rótulo pequeno e, embaixo, o que eu sou. */
+	.who {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		margin: 0;
+		font-family: var(--sans);
+		letter-spacing: 0;
+		line-height: 1.4;
+	}
+
+	.role {
+		font-size: clamp(1rem, 0.9rem + 0.35cqi, 1.15rem);
+		font-weight: 600;
+		color: var(--ink-soft);
+	}
+
+	/* Local e cidadania (antes na barra lateral), numa linha que quebra se faltar espaço. */
+	.facts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem 1.5rem;
+		margin: 0.6rem 0 0;
+		padding: 0;
+		list-style: none;
+		font-size: 0.9rem;
+		color: var(--muted);
+	}
+
+	.facts li {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+	}
+
+	.dot {
+		width: 0.5rem;
+		height: 0.5rem;
+		border-radius: 50%;
+		background: var(--accent);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+	}
+
+	/* Bandeira italiana desenhada em três faixas. */
+	.flag {
+		flex: none;
+		width: 0.85rem;
+		height: 0.6rem;
+		background: linear-gradient(90deg, #009246 33.3%, #f4f5f0 33.3% 66.6%, #ce2b37 66.6%);
+		box-shadow: 0 0 0 1px var(--line);
+	}
+
+	.headline {
+		margin-top: 1.5rem;
+		max-width: 30ch;
+		font-family: var(--serif);
+		font-size: clamp(1.8rem, 1.1rem + 2.4cqi, 2.9rem);
+		line-height: 1.12;
+		letter-spacing: -0.025em;
 		color: var(--ink);
 	}
 
-	.mark span {
-		padding: 0.35rem 0.5rem;
-		background: var(--mark);
-		box-decoration-break: clone;
-		-webkit-box-decoration-break: clone;
-	}
-
 	.lead {
-		margin-top: 2.5rem;
-		max-width: 50rem;
-		font-size: clamp(1.25rem, 2.2vw, 1.6rem);
-		line-height: 1.6;
+		margin-top: 1.5rem;
+		max-width: 44rem;
+		font-size: clamp(1.02rem, 0.9rem + 0.4cqi, 1.18rem);
+		line-height: 1.65;
 		color: var(--ink-soft);
 	}
 
 	.caption {
-		margin-top: 1.25rem;
-		font-size: 1rem;
+		margin-top: 1rem;
+		font-size: 0.95rem;
 		color: var(--muted);
 	}
 
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 2.25rem;
-		margin-top: 3rem;
+		gap: 2rem;
+		margin-top: 1.75rem;
 	}
 
-	.stats {
-		margin-top: clamp(4rem, 8vw, 6.5rem);
-	}
-
+	/*
+	 * Os números: duas colunas de cards, à esquerda o que eu fiz e à direita o perfil. A lista
+	 * enche uma coluna e depois a outra (grid-auto-flow: column), e as linhas ficam alinhadas
+	 * entre as colunas. As linhas entre os cards são o fundo da lista aparecendo no espaço de 1px.
+	 * Em tela estreita vira uma coluna só, os números primeiro.
+	 */
 	.stats ul {
 		list-style: none;
+		margin: 0;
 		padding: 0;
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		border-top: 1px solid var(--line);
-		border-bottom: 1px solid var(--line);
+		grid-template-columns: 1fr;
+		gap: 1px;
+		border: 1px solid var(--line);
+		background: var(--line);
 	}
 
 	.stats li {
 		display: flex;
 		flex-direction: column;
-		gap: 0.75rem;
-		padding: 2rem 1.75rem 2rem 0;
-	}
-
-	.stats li + li {
-		padding-left: 1.75rem;
-		border-left: 1px solid var(--line);
-	}
-
-	/* Três por linha: o primeiro de cada linha sem borda à esquerda; as linhas seguintes com borda
-	 * em cima. "li + li" repete a forma da regra acima para vencê-la (escopo do Astro). */
-	.stats li + li:nth-child(3n + 1) {
-		padding-left: 0;
-		border-left: 0;
-	}
-
-	.stats li:nth-child(n + 4) {
-		border-top: 1px solid var(--line);
+		gap: 0.3rem;
+		padding: 0.9rem 1.1rem;
+		background: var(--surface);
 	}
 
 	.value {
 		font-family: var(--serif);
-		font-size: clamp(2.6rem, 4.5vw, 4rem);
-		line-height: 1;
+		font-size: clamp(1.3rem, 1rem + 0.7cqi, 1.6rem);
+		line-height: 1.1;
 		color: var(--ink);
 		font-variant-numeric: oldstyle-nums;
 	}
 
-	.text {
+	.text-s {
 		flex: 1;
-		font-size: 1rem;
+		font-size: 0.85rem;
 		line-height: 1.45;
 		color: var(--muted);
 	}
 
 	.stats a {
-		font-size: 0.95rem;
+		font-size: 0.8rem;
 		color: var(--ink-soft);
 		text-underline-offset: 3px;
 	}
@@ -150,51 +207,23 @@ const { hero, stats } = home[lang];
 		color: var(--accent);
 	}
 
-	.note {
-		margin-top: 1.25rem;
-		font-size: 0.95rem;
-		color: var(--muted);
-	}
-
-	@media (max-width: 960px) {
+	@container (min-width: 30rem) {
 		.stats ul {
-			grid-template-columns: repeat(2, 1fr);
-		}
-
-		/* "li + li" precisa estar aqui para vencer a regra geral, que tem a mesma forma. */
-		.stats li + li:nth-child(2n) {
-			padding-left: 1.75rem;
-			border-left: 1px solid var(--line);
-		}
-
-		.stats li + li:nth-child(2n + 1) {
-			padding-left: 0;
-			border-left: 0;
-		}
-
-		.stats li:nth-child(n + 3) {
-			border-top: 1px solid var(--line);
+			grid-template-columns: 1fr 1fr;
+			grid-template-rows: repeat(var(--linhas), auto);
+			grid-auto-flow: column;
 		}
 	}
 
-	@media (max-width: 560px) {
-		.hero {
-			padding-top: 3rem;
+	/* Largo: texto à esquerda, os cards à direita. */
+	@container (min-width: 62rem) {
+		.grid {
+			grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+			align-items: start;
 		}
 
-		.stats ul {
-			grid-template-columns: 1fr;
-		}
-
-		/* ":nth-child(n)" iguala a especificidade das regras de duas colunas acima. */
-		.stats li,
-		.stats li + li:nth-child(n) {
-			padding: 1.5rem 0;
-			border-left: 0;
-		}
-
-		.stats li + li {
-			border-top: 1px solid var(--line);
+		.stats {
+			margin-top: 2.2rem;
 		}
 	}
 </style>

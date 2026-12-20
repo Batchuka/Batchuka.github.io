@@ -12,12 +12,12 @@ const mapa: any = Object.values(arquivos)[0] ?? { categorias: [], escala: {}, fo
 import { getLangFromUrl } from '../i18n/ui';
 import Radar from './Radar.astro';
 import { treemap } from '../lib/treemap';
-import { sectionNum } from '../data/sections';
+import SectionHead from './SectionHead.astro';
 
 const lang = getLangFromUrl(Astro.url);
 const t = {
 	pt: {
-		title: 'Mapa de habilidades',
+		title: 'Habilidades',
 		lead: 'Organizado pela taxonomia da Lightcast. Clique numa área, depois num bloco e numa habilidade.',
 		chart: 'Gráfico de aranha: quanto mais subcategorias da Lightcast eu cubro em cada categoria, mais alto o eixo.',
 		cobre: 'subcategorias cobertas',
@@ -34,7 +34,7 @@ const t = {
 		ctx: { profissional: 'profissional', academico: 'acadêmico', pessoal: 'projeto pessoal', nao_classificado: '—' },
 	},
 	en: {
-		title: 'Skill map',
+		title: 'Skills',
 		lead: 'Organized by the Lightcast taxonomy. Click an area, then a block and a skill.',
 		chart: 'Radar chart: the more Lightcast subcategories I cover in a category, the taller the axis.',
 		cobre: 'subcategories covered',
@@ -80,11 +80,8 @@ const blocos = grupos.map((g) =>
 );
 ---
 
-<div class="skills" id="skills">
-	<header>
-		<h3 class="eyebrow">{sectionNum('skills')} / {t.title}</h3>
-		<p>{t.lead}</p>
-	</header>
+<section class="section skills" id="skills">
+	<SectionHead section="skills" eyebrow={t.title} lead={t.lead} />
 
 	<div class="layout">
 		<figure class="chart">
@@ -182,7 +179,7 @@ const blocos = grupos.map((g) =>
 		<span>{t.scale}</span>
 		<span class="lg"><em>{t.menos}</em>{Object.entries(escala).filter(([k]) => k !== '0').map(([k, v]) => <i class={`sw l${k}`} data-tip={t.niveis[Number(k) - 1] ?? v} tabindex="0">{k}</i>)}<em>{t.mais}</em></span>
 	</p>
-</div>
+</section>
 
 <script>
 	const root = document.getElementById('skills');
@@ -226,10 +223,6 @@ const blocos = grupos.map((g) =>
 </script>
 
 <style>
-	.skills { margin-top: clamp(3rem, 6vw, 4.5rem); }
-	header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1.5rem; }
-	header h3 { color: var(--accent); }
-	header p { color: var(--muted); }
 	.layout {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);

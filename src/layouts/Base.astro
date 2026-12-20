@@ -1,7 +1,5 @@
 ---
 import '../styles/global.css';
-import LangSwitch from '../components/LangSwitch.astro';
-import Profile from '../components/Profile.astro';
 import Sidebar from '../components/Sidebar.astro';
 import { getLangFromUrl, translatePath, useTranslations } from '../i18n/ui';
 
@@ -35,8 +33,6 @@ const fonts =
 	<body>
 		<div class="page">
 			<Sidebar />
-			<LangSwitch />
-			<Profile />
 			<main class="content">
 				<slot />
 			</main>

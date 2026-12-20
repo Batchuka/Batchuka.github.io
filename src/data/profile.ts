@@ -32,8 +32,6 @@ const href = {
 export const profile = {
 	pt: {
 		tab: 'Perfil',
-		open: 'Abrir o perfil de personalidade',
-		close: 'Fechar',
 		title: 'O que os testes de personalidade dizem sobre mim?',
 		tabsLabel: 'Testes',
 		site: 'site do teste ↗',
@@ -189,8 +187,6 @@ export const profile = {
 	},
 	en: {
 		tab: 'Profile',
-		open: 'Open the personality profile',
-		close: 'Close',
 		title: 'What do personality tests say about me?',
 		tabsLabel: 'Tests',
 		site: 'test website ↗',

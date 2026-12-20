@@ -3,16 +3,20 @@
 import Contact from './Contact.astro';
 import Experience from './Experience.astro';
 import Hero from './Hero.astro';
+import Profile from './Profile.astro';
 import Research from './Research.astro';
+import Skills from './SkillsMap.astro';
 import Supervision from './Supervision.astro';
 import Timeline from './Timeline.astro';
 /* A linha do tempo só aparece com o JSON exportado do banco (fora do git; ver Timeline.astro). */
-import { temLinha } from '../data/sections';
+import { temLinha, temMapa, visivel } from '../data/sections';
 ---
 
 <Hero />
+{temMapa && <Skills />}
 {temLinha && <Timeline />}
-<Experience />
-<Research />
-<Supervision />
+{visivel('experience') && <Experience />}
+{visivel('research') && <Research />}
+{visivel('supervision') && <Supervision />}
+<Profile />
 <Contact />

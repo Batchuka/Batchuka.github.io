@@ -1,11 +1,12 @@
 ---
 /*
- * Aba lateral com o perfil de personalidade: três testes (PI, 16Personalities, Big Five), um
- * por subaba. Fica presa à borda direita; aberta, não bloqueia a página, para o leitor rolar a
- * experiência e comparar. Gráficos desenhados à mão a partir de src/data/profile.ts.
+ * Seção do perfil de personalidade: três testes (PI, 16Personalities, Big Five), um por subaba.
+ * Até 2026-12-20 era uma aba presa à borda direita; agora é uma seção da página. Gráficos
+ * desenhados à mão a partir de src/data/profile.ts.
  */
 import { profile } from '../data/profile';
 import { getLangFromUrl } from '../i18n/ui';
+import SectionHead from './SectionHead.astro';
 
 const lang = getLangFromUrl(Astro.url);
 const p = profile[lang];
@@ -25,34 +26,9 @@ const line = p.pi.factors.map((f, i) => `${i ? 'L' : 'M'} ${cx(f.score)} ${rowY(
 const pos = (s: { value: number; side: string }) => (s.side === 'left' ? 100 - s.value : s.value);
 ---
 
-<div class="profile" data-profile>
-	<button
-		class="tab"
-		type="button"
-		aria-expanded="false"
-		aria-controls="profile-panel"
-		aria-label={p.open}
-		data-profile-toggle
-	>
-		<svg class="tab-mark" viewBox="0 0 16 24" aria-hidden="true">
-			<path d="M 7 3 L 5 9 L 8 15 L 12 21" />
-			<circle cx="7" cy="3" r="2" />
-			<circle cx="5" cy="9" r="2" />
-			<circle cx="8" cy="15" r="2" />
-			<circle cx="12" cy="21" r="2" />
-		</svg>
-		<span>{p.tab}</span>
-	</button>
-
-	<aside class="panel" id="profile-panel" aria-label={p.title} inert>
-		<header class="panel-head">
-			<span></span>
-			<button class="close" type="button" data-profile-toggle>
-				{p.close} ✕
-			</button>
-		</header>
-
-		<h2>{p.title}</h2>
+<section class="section profile" id="profile" data-profile>
+	<SectionHead section="profile" eyebrow={p.tab} lead={p.title} />
+	<div class="body">
 		{'intro' in p && <p class="intro">{p.intro}</p>}
 
 		<div class="tests" role="tablist" aria-label={p.tabsLabel}>
@@ -242,33 +218,11 @@ const pos = (s: { value: number; side: string }) => (s.side === 'left' ? 100 - s
 		</section>
 
 		{'note' in p && <p class="note">{p.note}</p>}
-	</aside>
-</div>
+	</div>
+</section>
 
 <script>
-	/* Abre e fecha a aba; Esc fecha. Fechada, o painel fica inerte (fora do foco e do leitor). */
 	const root = document.querySelector<HTMLElement>('[data-profile]');
-	const panel = root?.querySelector<HTMLElement>('.panel');
-	const tab = root?.querySelector<HTMLButtonElement>('.tab');
-
-	function setOpen(open: boolean) {
-		if (!root || !panel || !tab) return;
-		root.classList.toggle('open', open);
-		tab.setAttribute('aria-expanded', String(open));
-		panel.inert = !open;
-		if (open) panel.focus({ preventScroll: true });
-	}
-
-	root?.querySelectorAll('[data-profile-toggle]').forEach((b) =>
-		b.addEventListener('click', () => setOpen(!root.classList.contains('open'))),
-	);
-	document.addEventListener('keydown', (e) => {
-		if (e.key === 'Escape' && root?.classList.contains('open')) {
-			setOpen(false);
-			tab?.focus();
-		}
-	});
-	panel?.setAttribute('tabindex', '-1');
 
 	/* Subabas dos testes: clique ou setas trocam o teste visível. */
 	const tabs = [...(root?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])];
@@ -291,127 +245,36 @@ const pos = (s: { value: number; side: string }) => (s.side === 'left' ? 100 - s
 		});
 	});
 
-	/* Links com data-profile-open (o item Perfil da barra lateral) abrem a aba no lugar de rolar. */
-	document.querySelectorAll('[data-profile-open]').forEach((a) =>
+	/*
+	 * #profile-pi, #profile-p16 e #profile-b5 levam à seção já no teste: ao abrir a página com o
+	 * endereço e ao clicar num link da própria página (não há elemento com esse id para rolar).
+	 */
+	const abaDo = (hash: string) =>
+		tabs.find((x) => hash === `#profile-${x.id.replace('test-tab-', '')}`);
+	const inicial = abaDo(location.hash);
+	if (inicial) {
+		select(inicial);
+		root?.scrollIntoView();
+	}
+	document.querySelectorAll<HTMLAnchorElement>('a[href^="#profile-"]').forEach((a) =>
 		a.addEventListener('click', (e) => {
+			const aba = abaDo(a.getAttribute('href')!);
+			if (!aba) return;
 			e.preventDefault();
-			setOpen(true);
+			select(aba);
+			history.pushState(null, '', a.getAttribute('href'));
+			root?.scrollIntoView({ behavior: 'smooth' });
 		}),
 	);
-
-	/* #profile abre a aba; #profile-p16 e #profile-b5 abrem já no teste. */
-	const hash = location.hash;
-	if (hash.startsWith('#profile')) {
-		const t = tabs.find((x) => hash === `#profile-${x.id.replace('test-tab-', '')}`);
-		if (t) select(t);
-		setOpen(true);
-	}
 </script>
 
 <style>
-	.profile {
-		--panel-w: min(30rem, 100vw);
-		position: fixed;
-		top: 0;
-		right: 0;
-		bottom: 0;
-		z-index: 30;
-		width: var(--panel-w);
-		transform: translateX(100%);
-		transition: transform 0.3s ease;
-		pointer-events: none;
-	}
-
-	.profile.open {
-		transform: none;
-	}
-
-	/* A aba fica pendurada na borda esquerda do painel e desliza junto com ele. */
-	.tab {
-		position: absolute;
-		top: 50%;
-		right: 100%;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 0.75rem;
-		padding: 1rem 0.6rem;
-		border: 1px solid var(--line);
-		border-right: 0;
-		background: var(--card);
-		color: var(--accent-ink);
-		font-family: var(--mono);
-		font-size: 0.72rem;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		cursor: pointer;
-		pointer-events: auto;
-		transform: translateY(-50%);
-	}
-
-	.tab span {
-		writing-mode: vertical-rl;
-		transform: rotate(180deg);
-	}
-
-	.tab-mark {
-		width: 1rem;
-		height: 1.5rem;
-	}
-
-	.tab-mark path {
-		fill: none;
-		stroke: var(--mark);
-		stroke-width: 1.4;
-	}
-
-	.tab-mark circle {
-		fill: var(--mark);
-	}
-
-	.tab:hover {
-		background: var(--accent);
-	}
-
-	.panel {
-		height: 100%;
-		overflow-y: auto;
-		padding: 2.25rem 2rem 2.5rem;
-		border-left: 1px solid var(--line);
-		background: var(--surface);
-		box-shadow: -18px 0 40px -28px rgb(0 0 0 / 0.35);
-		pointer-events: auto;
-		outline: none;
-	}
-
-	.panel-head {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 1rem;
-	}
-
-	.close {
-		padding: 0;
-		border: 0;
-		background: none;
-		font-family: var(--mono);
-		font-size: 0.75rem;
-		color: var(--muted);
-		cursor: pointer;
-	}
-
-	.close:hover {
-		color: var(--ink);
-	}
-
-	h2 {
-		margin-top: 1.25rem;
-		font-size: 2.1rem;
+	.body {
+		max-width: 46rem;
 	}
 
 	.intro {
-		margin-top: 1rem;
+		margin-top: 0;
 		font-size: 1rem;
 		line-height: 1.6;
 		color: var(--muted);
@@ -799,43 +662,5 @@ const pos = (s: { value: number; side: string }) => (s.side === 'left' ? 100 - s
 		font-size: 0.68rem;
 		line-height: 1.6;
 		color: var(--muted);
-	}
-
-	/* Em tela estreita, a aba vira um botão no canto inferior direito. */
-	@media (max-width: 960px) {
-		.tab {
-			top: auto;
-			bottom: 1rem;
-			right: calc(100% + 1rem);
-			flex-direction: row;
-			padding: 0.6rem 0.85rem;
-			border-right: 1px solid var(--line);
-			transform: none;
-		}
-
-		.tab span {
-			writing-mode: horizontal-tb;
-			white-space: nowrap;
-			transform: none;
-		}
-
-		.tab-mark {
-			width: 0.75rem;
-			height: 1.1rem;
-		}
-
-		.profile.open .tab {
-			display: none;
-		}
-
-		.panel {
-			padding: 1.5rem 1rem 2rem;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.profile {
-			transition: none;
-		}
 	}
 </style>

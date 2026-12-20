@@ -21,7 +21,6 @@
 	--sans: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
-	--side-w: 340px;
 	--pad: clamp(1rem, 4.5vw, 4.5rem);
 	--content-max: 1180px;
 
@@ -36,7 +35,7 @@
 
 html {
 	scroll-behavior: smooth;
-	scroll-padding-top: 2rem;
+	scroll-padding-top: 4.5rem; /* a barra do topo fica por cima ao pular para uma seção */
 	-webkit-text-size-adjust: 100%;
 }
 
@@ -121,18 +120,18 @@ a {
 	color: var(--accent);
 }
 
-/* Esqueleto: barra lateral fixa à esquerda, conteúdo à direita. */
+/* Esqueleto: barra de navegação presa ao topo e a coluna de conteúdo centralizada. */
 .page {
 	min-height: 100vh;
 }
 
 .content {
-	margin-left: var(--side-w);
 	padding: 0 var(--pad);
 }
 
 .content > * {
 	max-width: var(--content-max);
+	margin-inline: auto;
 }
 
 .section {
@@ -140,9 +139,10 @@ a {
 	border-top: 1px solid var(--line);
 }
 
-@media (max-width: 960px) {
-	.content {
-		margin-left: 0;
+/* Em tela estreita a barra do topo tem duas linhas. */
+@media (max-width: 900px) {
+	html {
+		scroll-padding-top: 6.5rem;
 	}
 }
 

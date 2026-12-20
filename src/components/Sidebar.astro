@@ -1,87 +1,114 @@
 ---
 /*
- * Barra lateral fixa: marca, local e navegação numerada pelas seções.
- * Em telas estreitas vira um cabeçalho no topo da página.
+ * Barra de navegação no topo (até 2026-12-20 era uma barra lateral fixa): a marca, as seções
+ * numeradas e o seletor PT/EN, presa ao topo ao rolar. O local e a cidadania foram para a
+ * abertura. Em tela estreita, as seções vão para uma segunda linha que rola na horizontal.
  */
 import { site } from '../data/site';
 import { getLangFromUrl, useTranslations } from '../i18n/ui';
 import { sections } from '../data/sections';
+import LangSwitch from './LangSwitch.astro';
 
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
 ---
 
-<aside class="sidebar">
-	<a class="brand" href="#top">
-		<span class="brand-mark" aria-hidden="true">{site.initial}</span>
-		<span class="brand-text">
+<header class="topbar">
+	<div class="inner">
+		<a class="brand" href="#top">
+			<span class="brand-mark" aria-hidden="true">{site.initial}</span>
 			<span class="brand-name">{site.name}</span>
-			<span class="brand-role">{site.role[lang]}</span>
-		</span>
-	</a>
-	<p class="place"><span class="dot" aria-hidden="true"></span>{site.place[lang]}</p>
-	<p class="citizen"><span class="flag" aria-hidden="true"></span>{site.citizenship[lang]}</p>
+		</a>
 
-	<nav class="side-nav" aria-label={lang === 'pt' ? 'Seções' : 'Sections'}>
-		<ol>
-			{
-				sections.map((s, i) => (
-					<li>
-						<a
-							href={`#${s}`}
-							data-section={s}
-							data-profile-open={s === 'profile' ? '' : undefined}
-						>
-							<span class="num">{String(i + 1).padStart(2, '0')}</span>
-							<span class="label">{t(`nav.${s}`)}</span>
-						</a>
-					</li>
-				))
-			}
-		</ol>
-	</nav>
+		<nav class="side-nav" aria-label={lang === 'pt' ? 'Seções' : 'Sections'}>
+			<ol>
+				{
+					sections.map((s, i) => (
+						<li>
+							<a href={`#${s}`} data-section={s}>
+								<span class="num">{String(i + 1).padStart(2, '0')}</span>
+								<span class="label">{t(`nav.${s}`)}</span>
+							</a>
+						</li>
+					))
+				}
+			</ol>
+		</nav>
 
-</aside>
+		<LangSwitch />
+	</div>
+</header>
 
 <script>
-	/* Destaca na navegação a seção que está no meio da tela. */
+	/*
+	 * Marca na barra a seção em que o leitor está: a última cujo topo já passou de uma linha um
+	 * pouco abaixo da barra. No fim da página vale a última seção (Contato é curta e nunca chegaria
+	 * à linha). Não usa scrollIntoView: chamado durante a rolagem suave de um clique, ele a
+	 * interrompia no meio do caminho. Na linha que rola (tela estreita), só a barra rola para o lado.
+	 */
+	const nav = document.querySelector<HTMLElement>('.side-nav');
+	const bar = document.querySelector<HTMLElement>('.topbar');
 	const links = new Map<string, HTMLAnchorElement>();
 	document.querySelectorAll<HTMLAnchorElement>('.side-nav a[data-section]').forEach((a) => {
 		links.set(a.dataset.section!, a);
 	});
-
-	const observer = new IntersectionObserver(
-		(entries) => {
-			for (const entry of entries) {
-				if (!entry.isIntersecting) continue;
-				links.forEach((a) => a.removeAttribute('aria-current'));
-				links.get(entry.target.id)?.setAttribute('aria-current', 'true');
-			}
-		},
-		{ rootMargin: '-45% 0px -50% 0px' },
+	const secoes = [...document.querySelectorAll<HTMLElement>('main section[id]')].filter((s) =>
+		links.has(s.id),
 	);
 
-	document.querySelectorAll('main section[id]').forEach((s) => observer.observe(s));
+	let atual = '';
+	function marcar() {
+		const linha = (bar?.getBoundingClientRect().bottom ?? 0) + window.innerHeight * 0.25;
+		let id = secoes[0]?.id ?? '';
+		for (const s of secoes) if (s.getBoundingClientRect().top <= linha) id = s.id;
+		const fim = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+		if (fim && secoes.length) id = secoes[secoes.length - 1].id;
+		if (id === atual) return;
+		atual = id;
+
+		links.forEach((a) => a.removeAttribute('aria-current'));
+		const a = links.get(id);
+		a?.setAttribute('aria-current', 'true');
+		if (a && nav && nav.scrollWidth > nav.clientWidth) {
+			const x = a.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft;
+			nav.scrollTo({ left: Math.max(0, x - 16), behavior: 'smooth' });
+		}
+	}
+
+	let pedido = 0;
+	const agendar = () => {
+		if (!pedido) pedido = requestAnimationFrame(() => ((pedido = 0), marcar()));
+	};
+	window.addEventListener('scroll', agendar, { passive: true });
+	window.addEventListener('resize', agendar);
+	marcar();
 </script>
 
 <style>
-	.sidebar {
-		position: fixed;
-		inset: 0 auto 0 0;
+	.topbar {
+		position: sticky;
+		top: 0;
 		z-index: 10;
-		width: var(--side-w);
+		background: color-mix(in srgb, var(--bg-side) 92%, transparent);
+		backdrop-filter: blur(6px);
+		border-bottom: 1px solid var(--line);
+	}
+
+	/* Alinha com a coluna de conteúdo: mesma largura máxima e mesma margem. */
+	.inner {
 		display: flex;
-		flex-direction: column;
-		padding: 3.5rem 2.25rem 2.25rem;
-		background: var(--bg-side);
-		border-right: 1px solid var(--line);
-		overflow-y: auto;
+		align-items: center;
+		gap: 1rem 2.5rem;
+		max-width: calc(var(--content-max) + 2 * var(--pad));
+		margin-inline: auto;
+		padding: 0.85rem var(--pad);
 	}
 
 	.brand {
 		display: flex;
 		align-items: center;
-		gap: 1.2rem;
+		gap: 0.8rem;
+		flex: none;
 		text-decoration: none;
 	}
 
@@ -89,104 +116,58 @@ const t = useTranslations(lang);
 		display: grid;
 		place-items: center;
 		flex: none;
-		width: 3.75rem;
-		height: 3.75rem;
+		width: 2.3rem;
+		height: 2.3rem;
 		border: 1px solid var(--ink);
 		font-family: var(--serif);
-		font-size: 2.1rem;
+		font-size: 1.35rem;
 		color: var(--ink-soft);
-	}
-
-	.brand-text {
-		display: flex;
-		flex-direction: column;
-		gap: 0.35rem;
 	}
 
 	.brand-name {
 		font-family: var(--serif);
-		font-size: 1.5rem;
+		font-size: 1.1rem;
 		line-height: 1;
 		text-transform: uppercase;
 		letter-spacing: -0.01em;
+		white-space: nowrap;
 		color: var(--ink-soft);
 	}
 
-	.brand-role {
-		font-family: var(--mono);
-		font-size: 0.68rem;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--muted);
-	}
-
-	.place {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-		margin-top: 2rem;
-		font-size: 1rem;
-		color: var(--muted);
-	}
-
-	/* Cidadania, logo abaixo do local, com a bandeira italiana desenhada em três faixas. */
-	.citizen {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-		margin-top: 0.5rem;
-		font-size: 0.95rem;
-		color: var(--muted);
-	}
-
-	.flag {
-		flex: none;
-		width: 0.85rem;
-		height: 0.6rem;
-		background: linear-gradient(90deg, #009246 33.3%, #f4f5f0 33.3% 66.6%, #ce2b37 66.6%);
-		box-shadow: 0 0 0 1px var(--line);
-	}
-
-	.dot {
-		width: 0.55rem;
-		height: 0.55rem;
-		border-radius: 50%;
-		background: var(--accent);
-		box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
-	}
-
 	.side-nav {
-		margin-block: auto;
-		padding-block: 3rem 15rem; /* mais embaixo que em cima: sobe o menu */
+		flex: 1;
+		min-width: 0;
 	}
 
 	.side-nav ol {
 		list-style: none;
+		margin: 0;
 		padding: 0;
-		display: grid;
-		gap: 1.6rem;
+		display: flex;
+		justify-content: center;
+		gap: 1.75rem;
 	}
 
 	.side-nav a {
 		position: relative;
 		display: flex;
 		align-items: baseline;
-		gap: 2.2rem;
-		padding-left: 0.5rem;
+		gap: 0.4rem;
+		padding-block: 0.35rem;
+		white-space: nowrap;
 		text-decoration: none;
 		color: var(--muted);
-		transition: color 0.15s, padding 0.2s;
+		transition: color 0.15s;
 	}
 
 	.num {
-		width: 1.2rem;
 		font-family: var(--mono);
-		font-size: 0.72rem;
+		font-size: 0.68rem;
 	}
 
 	.label {
 		font-family: var(--serif);
-		font-size: 1.9rem;
+		font-size: 1.15rem;
 		line-height: 1;
 	}
 
@@ -195,75 +176,44 @@ const t = useTranslations(lang);
 		color: var(--ink);
 	}
 
-	.side-nav a[aria-current='true'] {
-		padding-left: 1rem;
-	}
-
-	.side-nav a[aria-current='true']::before {
+	/* Item atual: um traço na cor de destaque embaixo. */
+	.side-nav a[aria-current='true']::after {
 		content: '';
 		position: absolute;
-		left: -0.5rem;
-		top: -0.4rem;
-		bottom: -0.4rem;
-		width: 2px;
+		left: 0;
+		right: 0;
+		bottom: -0.2rem;
+		height: 2px;
 		background: var(--accent);
 	}
 
-	@media (max-width: 960px) {
-		.sidebar {
-			position: static;
-			width: auto;
-			padding: 1.25rem 1rem 1rem;
-			border-right: 0;
-			border-bottom: 1px solid var(--line);
-		}
-
-		.brand-mark {
-			width: 2.75rem;
-			height: 2.75rem;
-			font-size: 1.5rem;
-		}
-
-		.brand-name {
-			font-size: 1.2rem;
-		}
-
-		.place {
-			margin-top: 1rem;
-			font-size: 0.9rem;
-		}
-
-		.citizen {
-			margin-top: 0.3rem;
-			font-size: 0.85rem;
+	/* Estreito: marca e idioma na primeira linha; as seções embaixo, rolando na horizontal. */
+	@media (max-width: 900px) {
+		.inner {
+			flex-wrap: wrap;
+			justify-content: space-between;
+			padding-block: 0.7rem 0;
 		}
 
 		.side-nav {
-			margin: 0;
-			padding: 1.25rem 0 0.25rem;
+			order: 3;
+			flex-basis: 100%;
+			overflow-x: auto;
+			scrollbar-width: none;
 		}
 
-		.side-nav ol {
-			display: flex;
-			flex-wrap: wrap;
-			gap: 0.4rem 1.25rem;
-		}
-
-		.side-nav a {
-			gap: 0.4rem;
-			padding: 0;
-		}
-
-		.side-nav a[aria-current='true'] {
-			padding-left: 0;
-		}
-
-		.side-nav a[aria-current='true']::before {
+		.side-nav::-webkit-scrollbar {
 			display: none;
 		}
 
+		.side-nav ol {
+			justify-content: flex-start;
+			gap: 1.4rem;
+			padding-bottom: 0.6rem;
+		}
+
 		.label {
-			font-size: 1.15rem;
+			font-size: 1.05rem;
 		}
 	}
 </style>

@@ -7,6 +7,7 @@ export const temMapa = Object.keys(import.meta.glob('./skills-lightcast.json')).
 export const temLinha = Object.keys(import.meta.glob('./linha-do-tempo.json')).length > 0;
 
 export type Section =
+	| 'intro'
 	| 'skills'
 	| 'timeline'
 	| 'experience'
@@ -15,7 +16,16 @@ export type Section =
 	| 'profile'
 	| 'contact';
 
-export const sections: Section[] = [
+/*
+ * Seções escondidas por enquanto (2026-12-20: ver só Sobre, Habilidades, Trajetória, Perfil e
+ * Contato). O
+ * código e o texto delas ficam; para voltar, tire o nome daqui.
+ */
+export const ocultas: Section[] = ['experience', 'research', 'supervision'];
+export const visivel = (s: Section) => !ocultas.includes(s);
+
+const todas: Section[] = [
+	'intro',
 	...(temMapa ? (['skills'] as const) : []),
 	...(temLinha ? (['timeline'] as const) : []),
 	'experience',
@@ -24,6 +34,7 @@ export const sections: Section[] = [
 	'profile',
 	'contact',
 ];
+export const sections: Section[] = todas.filter(visivel);
 
 /** Número da seção com dois dígitos ("02"). */
 export const sectionNum = (s: Section) => String(sections.indexOf(s) + 1).padStart(2, '0');

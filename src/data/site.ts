@@ -1,14 +1,17 @@
 /*
- * Dados de identidade usados na barra lateral, no herói e no contato.
+ * Dados de identidade usados na barra lateral, na abertura e no contato. O cargo aparece só na
+ * abertura (2026-12-20: o usuário o quer num lugar só).
  * Link vazio ('') não aparece no site.
  */
 export const site = {
 	name: 'Matheus Corteletti',
 	fullName: 'Matheus Corteletti Delfino',
 	initial: 'M',
+	/* Mês e ano de nascimento ('AAAA-MM'): a idade na Apresentação é calculada a cada build. Vazio = sem idade. */
+	birth: '',
 	role: {
-		pt: 'Engenheiro de Software · Controle e Automação',
-		en: 'Software Engineer · Control & Automation',
+		pt: 'Engenheiro de Controle e Automação',
+		en: 'Control and Automation Engineer',
 	},
 	place: {
 		pt: 'Vitória, ES · UTC−3',

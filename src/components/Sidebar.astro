@@ -9,7 +9,8 @@ import { getLangFromUrl, useTranslations } from '../i18n/ui';
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
 const temMapa = Object.keys(import.meta.glob('../data/skills-lightcast.json')).length > 0;
-const sections = [...(temMapa ? ['skills'] : []), 'experience', 'research', 'supervision', 'profile', 'contact'] as ('skills' | 'experience' | 'research' | 'supervision' | 'profile' | 'contact')[];
+const temLinha = Object.keys(import.meta.glob('../data/linha-do-tempo.json')).length > 0;
+const sections = [...(temMapa ? ['skills'] : []), ...(temLinha ? ['timeline'] : []), 'experience', 'research', 'supervision', 'profile', 'contact'] as ('skills' | 'timeline' | 'experience' | 'research' | 'supervision' | 'profile' | 'contact')[];
 ---
 
 <aside class="sidebar">

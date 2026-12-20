@@ -22,3 +22,7 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# Linha do tempo exportada do perfil.db (leva o que não foi confirmado): só no build local
+src/data/linha-do-tempo.json
+src/data/skills-lightcast.json

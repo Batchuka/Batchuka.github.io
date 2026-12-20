@@ -1,0 +1,422 @@
+---
+/*
+ * Linha do tempo horizontal (Batchuka.carreira, ADR 0003): uma coluna por ano, a formação em cima do eixo e o trabalho
+ * e os projetos embaixo. As experiências e os papéis dentro delas são os blocos longos; os feitos são barras menores;
+ * os marcos (o primeiro contato com cada habilidade) ficam no eixo. Clicar abre o detalhe embaixo. Escolher uma
+ * habilidade mostra os períodos em que foi usada e apaga o resto. O que não tem data vai para a bandeja "Sem data".
+ *
+ * Os dados vêm de src/data/linha-do-tempo.json (`python -m bancos exportar-linha-do-tempo`), que leva o que ainda não
+ * foi confirmado e por isso fica fora do git: sem ele, a seção não aparece.
+ */
+import { getLangFromUrl } from '../i18n/ui';
+
+const arquivos = import.meta.glob('../data/linha-do-tempo.json', { eager: true, import: 'default' });
+const dados: any = Object.values(arquivos)[0] ?? { experiencias: [], feitos: [], evidencias: [], habilidades: {}, marcos: [], sem_data: {} };
+const lang = getLangFromUrl(Astro.url);
+const t = {
+	pt: {
+		eyebrow: 'Trajetória',
+		title: 'Do técnico ao laboratório, ano a ano.',
+		lead: 'Em cima do eixo, a formação; embaixo, o trabalho e os projetos. Os blocos longos são o que eu fazia em cada período, e as barras menores, os feitos. Os losangos no eixo marcam o primeiro contato com uma habilidade. Clique em qualquer um para ver a história.',
+		formacao: 'Formação e pesquisa',
+		profissional: 'Profissional e projetos',
+		habilidade: 'Ver uma habilidade',
+		todas: 'Todas',
+		periodos: 'períodos marcados embaixo do quadro',
+		semData: 'Sem data',
+		semDataLead: 'Ainda não estão na linha do tempo porque não têm início.',
+		exps: 'Experiências', feitos: 'Feitos', evids: 'Habilidades por experiência',
+		aConfirmar: 'a confirmar',
+		marco: 'Primeiro contato',
+		porque: 'Por quê',
+		semMotivo: 'Motivo ainda não contado.',
+		feitosDe: 'Feitos', habsDe: 'Habilidades', nivel: 'nível', atual: 'atual',
+		dica: 'Clique num bloco, numa barra ou num losango.',
+	},
+	en: {
+		eyebrow: 'Timeline',
+		title: 'From technician to the lab, year by year.',
+		lead: 'Above the axis, education; below, work and projects. Long blocks are what I was doing in each period, and the shorter bars are achievements. Diamonds on the axis mark the first contact with a skill. Click any of them to read the story.',
+		formacao: 'Education and research',
+		profissional: 'Work and projects',
+		habilidade: 'Show a skill',
+		todas: 'All',
+		periodos: 'periods shown under the chart',
+		semData: 'Undated',
+		semDataLead: 'Not on the timeline yet because they have no start date.',
+		exps: 'Experiences', feitos: 'Achievements', evids: 'Skills by experience',
+		aConfirmar: 'to confirm',
+		marco: 'First contact',
+		porque: 'Why',
+		semMotivo: 'Reason not told yet.',
+		feitosDe: 'Achievements', habsDe: 'Skills', nivel: 'level', atual: 'now',
+		dica: 'Click a block, a bar or a diamond.',
+	},
+}[lang];
+
+/* Tempo em meses. 'AAAA-MM' é o mês; 'AAAA' vai de janeiro (início) a dezembro (fim). Sem fim = até a exportação. */
+const ger = String(dados.gerado_em ?? new Date().toISOString()).slice(0, 7);
+const mes = (v: string, fim = false) => (v.length === 4 ? +v * 12 + (fim ? 11 : 0) : +v.slice(0, 4) * 12 + +v.slice(5, 7) - 1);
+const intervalo = (ini: string, fim: string | null) => [mes(ini), fim ? mes(fim, true) : mes(ger)] as const;
+
+const datados = [...dados.experiencias, ...dados.feitos, ...dados.evidencias].filter((x: any) => x.inicio);
+const anos = datados.flatMap((x: any) => [+x.inicio.slice(0, 4), +(x.fim ?? ger).slice(0, 4)]);
+const ano0 = Math.min(2016, ...anos);
+const ano1 = Math.max(+ger.slice(0, 4), ...anos);
+const total = (ano1 - ano0 + 1) * 12;
+const pos = (a: number, b: number) => `left:${(((a - ano0 * 12) / total) * 100).toFixed(3)}%;width:${(((b - a + 1) / total) * 100).toFixed(3)}%`;
+const listaAnos = Array.from({ length: ano1 - ano0 + 1 }, (_, i) => ano0 + i);
+
+const nomeMes = (v: string | null) => {
+	if (!v) return t.atual;
+	if (v.length === 4) return v;
+	const m = (lang === 'pt' ? ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'] : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])[+v.slice(5, 7) - 1];
+	return `${m}/${v.slice(0, 4)}`;
+};
+const periodo = (x: any) => (x.fim === x.inicio ? nomeMes(x.inicio) : `${nomeMes(x.inicio)} – ${nomeMes(x.fim)}`);
+
+const hab = (id: number) => dados.habilidades[String(id)] ?? {};
+const nomeHab = (id: number) => (lang === 'pt' ? hab(id).nome_pt : hab(id).nome_en || hab(id).nome_pt);
+const titulo = (f: any) => (lang === 'en' && f.titulo_en ? f.titulo_en : f.titulo_pt);
+const relato = (f: any) => (lang === 'en' && f.relato_en ? f.relato_en : f.relato_pt);
+const expDe = new Map<number, any>(dados.experiencias.map((e: any) => [e.id, e]));
+const trilhoDe = (expId: number) => expDe.get(expId)?.trilho ?? 'profissional';
+const filhos = new Set(dados.experiencias.filter((e: any) => e.pai).map((e: any) => e.pai));
+
+/* Empacota barras em linhas sem sobreposição (a primeira linha livre). */
+function empacotar<T extends { a: number; b: number }>(itens: T[]) {
+	const fins: number[] = [];
+	return itens
+		.sort((x, y) => x.a - y.a || y.b - x.b)
+		.map((it) => {
+			let linha = fins.findIndex((f) => f < it.a);
+			if (linha < 0) linha = fins.push(-Infinity) - 1;
+			fins[linha] = it.b;
+			return { ...it, linha };
+		});
+}
+
+/* Habilidades de um feito e de uma experiência (pelas evidências), para o detalhe e para o filtro. */
+const habsDoFeito = (id: number) => dados.evidencias.filter((e: any) => e.feitos.includes(id));
+const habsDaExp = (id: number) => dados.evidencias.filter((e: any) => e.experiencia === id);
+
+type Barra = { id: string; a: number; b: number; rotulo: string; sub: string; classe: string; habs: number[]; confirmado: boolean };
+function trilho(nome: 'formacao' | 'profissional') {
+	const blocos: Barra[] = dados.experiencias
+		.filter((e: any) => e.inicio && e.trilho === nome)
+		.map((e: any) => {
+			const [a, b] = intervalo(e.inicio, e.fim);
+			const pai = e.pai ? expDe.get(e.pai) : null;
+			return { id: `e${e.id}`, a, b, rotulo: e.nome, sub: periodo(e), classe: filhos.has(e.id) ? 'org' : e.tipo === 'projeto' ? 'lab' : pai ? 'papel' : 'bloco', habs: habsDaExp(e.id).map((x: any) => x.habilidade), confirmado: true };
+		});
+	const feitos: Barra[] = dados.feitos
+		.filter((f: any) => f.inicio && trilhoDe(f.experiencia) === nome)
+		.map((f: any) => {
+			const [a, b] = intervalo(f.inicio, f.fim);
+			return { id: `f${f.id}`, a, b, rotulo: titulo(f), sub: periodo(f), classe: 'feito', habs: habsDoFeito(f.id).map((x: any) => x.habilidade), confirmado: f.confirmado };
+		});
+	const b = empacotar(blocos);
+	const f = empacotar(feitos).map((x) => ({ ...x, linha: x.linha + Math.max(-1, ...b.map((y) => y.linha)) + 1 }));
+	return { barras: [...b, ...f], linhas: Math.max(0, ...[...b, ...f].map((x) => x.linha + 1)) };
+}
+const trilhos = { formacao: trilho('formacao'), profissional: trilho('profissional') };
+
+const marcos = dados.marcos.map((m: any) => ({ ...m, x: (((mes(m.data) - ano0 * 12 + 0.5) / total) * 100).toFixed(3) }));
+const usos = dados.evidencias
+	.filter((e: any) => e.inicio)
+	.map((e: any) => {
+		const [a, b] = intervalo(e.inicio, e.fim);
+		return { ...e, estilo: pos(a, b), periodo: periodo(e), onde: expDe.get(e.experiencia)?.nome };
+	});
+const comUso = [...new Set(usos.map((u: any) => u.habilidade))]
+	.map((id) => ({ id, nome: nomeHab(id as number) }))
+	.sort((x, y) => x.nome.localeCompare(y.nome));
+
+/* Os detalhes, um por item clicável; o script mostra o escolhido. */
+const detalhes = [
+	...dados.experiencias.map((e: any) => ({
+		id: `e${e.id}`, quando: e.inicio ? periodo(e) : t.semData, onde: e.pai ? expDe.get(e.pai)?.nome : e.organizacao, titulo: e.nome, texto: '', motivo: null as string | null,
+		feitos: dados.feitos.filter((f: any) => f.experiencia === e.id), habs: habsDaExp(e.id), confirmado: true,
+	})),
+	...dados.feitos.map((f: any) => ({
+		id: `f${f.id}`, quando: f.inicio ? periodo(f) : t.semData, onde: expDe.get(f.experiencia)?.nome, titulo: titulo(f), texto: relato(f) ?? '', motivo: null as string | null,
+		feitos: [], habs: habsDoFeito(f.id), confirmado: f.confirmado,
+	})),
+	...marcos.map((m: any) => ({
+		id: `m${m.habilidade}`, quando: `${t.marco} · ${nomeMes(m.data)}`, onde: expDe.get(m.experiencia)?.nome, titulo: nomeHab(m.habilidade), texto: '', motivo: m.motivo ?? t.semMotivo,
+		feitos: [], habs: [], confirmado: true,
+	})),
+];
+
+const sd = dados.sem_data ?? {};
+const semExps = dados.experiencias.filter((e: any) => (sd.experiencias ?? []).includes(e.id));
+const semFeitos = dados.feitos.filter((f: any) => (sd.feitos ?? []).includes(f.id));
+const semEvid = new Map<string, any[]>();
+for (const e of dados.evidencias.filter((x: any) => (sd.evidencias ?? []).includes(x.id))) {
+	const onde = expDe.get(e.experiencia)?.nome ?? '?';
+	semEvid.set(onde, [...(semEvid.get(onde) ?? []), e]);
+}
+const nSem = semExps.length + semFeitos.length + [...semEvid.values()].reduce((n, l) => n + l.length, 0);
+---
+
+<section class="section" id="timeline" data-periodos={t.periodos}>
+	<header class="head">
+		<p class="eyebrow">{t.eyebrow}</p>
+		<h2>{t.title}</h2>
+		<p class="lead">{t.lead}</p>
+	</header>
+
+	<div class="filtro">
+		<label for="tl-skill">{t.habilidade}</label>
+		<select id="tl-skill">
+			<option value="">{t.todas}</option>
+			{comUso.map((h) => <option value={String(h.id)}>{h.nome}</option>)}
+		</select>
+		<span class="nota" data-nota></span>
+	</div>
+
+	<div class="rolagem">
+		<div class="quadro" style={`--anos:${listaAnos.length}`}>
+			{(['formacao', 'profissional'] as const).map((nome) => (
+				<div class:list={['trilho', nome]} style={`--linhas:${trilhos[nome].linhas}`}>
+					<p class="rotulo-trilho">{nome === 'formacao' ? t.formacao : t.profissional}</p>
+					<div class="barras">
+						{trilhos[nome].barras.map((b) => {
+							const ini = b.a;
+							const fim = b.b;
+							return (
+								<button
+									type="button"
+									class:list={['barra', b.classe, { provisorio: !b.confirmado }]}
+									style={`${pos(ini, fim)};--linha:${b.linha}`}
+									data-abre={b.id}
+									data-habs={b.habs.join(' ')}
+									title={`${b.rotulo} · ${b.sub}`}
+								>
+									<span class="quando">{b.sub}</span>
+									<span class="nome">{b.rotulo}</span>
+								</button>
+							);
+						})}
+					</div>
+					{nome === 'formacao' && (
+						<div class="eixo">
+							{listaAnos.map((a) => <span>{a}</span>)}
+							{marcos.map((m: any) => (
+								<button type="button" class="marco" style={`left:${m.x}%`} data-abre={`m${m.habilidade}`} data-habs={String(m.habilidade)} title={`${nomeHab(m.habilidade)} · ${nomeMes(m.data)}`} aria-label={`${t.marco}: ${nomeHab(m.habilidade)}, ${nomeMes(m.data)}`} />
+							))}
+						</div>
+					)}
+				</div>
+			))}
+			<div class="usos" hidden data-usos>
+				{usos.map((u: any) => (
+					<span class:list={['uso', { provisorio: !u.confirmada }]} style={u.estilo} data-hab={String(u.habilidade)} hidden title={`${u.onde} · ${u.periodo}`}>
+						{u.onde} · {u.periodo}
+					</span>
+				))}
+			</div>
+		</div>
+	</div>
+
+	<div class="detalhe" data-detalhe>
+		<p class="vazio" data-vazio>{t.dica}</p>
+		{detalhes.map((d) => (
+			<article data-id={d.id} hidden>
+				<p class="meta"><span>{d.quando}</span>{d.onde && <span>{d.onde}</span>}{!d.confirmado && <span class="tag-prov">{t.aConfirmar}</span>}</p>
+				<h3>{d.titulo}</h3>
+				{d.motivo && <p class="texto"><strong>{t.porque}:</strong> {d.motivo}</p>}
+				{d.texto && <p class="texto">{d.texto}</p>}
+				{d.feitos.length > 0 && (
+					<>
+						<p class="sub">{t.feitosDe}</p>
+						<ul class="feitos">{d.feitos.map((f: any) => <li><button type="button" data-abre={`f${f.id}`}>{titulo(f)}</button></li>)}</ul>
+					</>
+				)}
+				{d.habs.length > 0 && (
+					<>
+						<p class="sub">{t.habsDe}</p>
+						<ul class="chips">
+							{d.habs.map((e: any) => (
+								<li class:list={{ provisorio: !e.confirmada }} title={e.descricao}>
+									{nomeHab(e.habilidade)} <span>{t.nivel} {e.nivel}{e.inicio ? ` · ${periodo(e)}` : ''}</span>
+								</li>
+							))}
+						</ul>
+					</>
+				)}
+			</article>
+		))}
+	</div>
+
+	{nSem > 0 && (
+		<details class="bandeja">
+			<summary>{t.semData} <span>{nSem}</span></summary>
+			<p class="texto">{t.semDataLead}</p>
+			{semExps.length > 0 && (
+				<>
+					<p class="sub">{t.exps} ({semExps.length})</p>
+					<ul class="lista">{semExps.map((e: any) => <li><button type="button" data-abre={`e${e.id}`}>{e.nome}</button></li>)}</ul>
+				</>
+			)}
+			{semFeitos.length > 0 && (
+				<>
+					<p class="sub">{t.feitos} ({semFeitos.length})</p>
+					<ul class="lista">{semFeitos.map((f: any) => <li><button type="button" data-abre={`f${f.id}`}>{titulo(f)}</button></li>)}</ul>
+				</>
+			)}
+			{semEvid.size > 0 && (
+				<>
+					<p class="sub">{t.evids}</p>
+					{[...semEvid.entries()].map(([onde, lista]) => (
+						<p class="grupo"><strong>{onde}</strong> ({lista.length}): {lista.map((e: any) => nomeHab(e.habilidade)).join(', ')}</p>
+					))}
+				</>
+			)}
+		</details>
+	)}
+</section>
+
+<script>
+	/* Abre o detalhe do item clicado e, com uma habilidade escolhida, mostra os períodos dela e apaga o resto. */
+	const sec = document.getElementById('timeline');
+	if (sec) {
+		const detalhe = sec.querySelector<HTMLElement>('[data-detalhe]')!;
+		const abrir = (id: string) => {
+			detalhe.querySelectorAll<HTMLElement>('article').forEach((a) => (a.hidden = a.dataset.id !== id));
+			detalhe.querySelector<HTMLElement>('[data-vazio]')!.hidden = true;
+			sec.querySelectorAll<HTMLElement>('.barra, .marco').forEach((b) => b.classList.toggle('aberta', b.dataset.abre === id));
+		};
+		sec.addEventListener('click', (ev) => {
+			const alvo = (ev.target as HTMLElement).closest<HTMLElement>('[data-abre]');
+			if (!alvo) return;
+			abrir(alvo.dataset.abre!);
+			if (alvo.closest('.detalhe, .bandeja')) detalhe.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+		});
+		const sel = sec.querySelector<HTMLSelectElement>('#tl-skill')!;
+		const nota = sec.querySelector<HTMLElement>('[data-nota]')!;
+		const usos = sec.querySelector<HTMLElement>('[data-usos]')!;
+		sel.addEventListener('change', () => {
+			const h = sel.value;
+			let n = 0;
+			sec.querySelectorAll<HTMLElement>('[data-habs]').forEach((b) => {
+				const tem = !h || (b.dataset.habs ?? '').split(' ').includes(h);
+				b.classList.toggle('apagada', !tem);
+			});
+			sec.querySelectorAll<HTMLElement>('.uso').forEach((u) => {
+				u.hidden = u.dataset.hab !== h;
+				if (!u.hidden) n++;
+			});
+			usos.hidden = !h;
+			nota.textContent = h ? `${sel.selectedOptions[0].text}: ${n} ${sec.dataset.periodos ?? ''}` : '';
+		});
+	}
+</script>
+
+<style>
+	.head { max-width: 62rem; margin-bottom: 2rem; }
+	.eyebrow { font-family: var(--mono); font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+	h2 { margin-top: 1.25rem; font-family: var(--serif); font-weight: 400; font-size: clamp(2.2rem, 4.5vw, 3.4rem); line-height: 1.08; }
+	.lead { margin-top: 1rem; font-size: 1.1rem; color: var(--ink-soft); max-width: 52rem; }
+
+	.filtro { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+	.filtro label { font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+	.filtro select { font: inherit; min-height: 2.5rem; padding: 0.3rem 0.6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+	.nota { color: var(--ink-soft); }
+
+	.rolagem { overflow-x: auto; padding-bottom: 0.5rem; }
+	.quadro {
+		min-width: 1000px;
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		background-image: linear-gradient(90deg, #ecebe4 50%, var(--bg) 50%);
+		background-size: calc(200% / var(--anos)) 100%;
+	}
+	.trilho { position: relative; padding: 0.75rem 0 1rem; }
+	.rotulo-trilho { padding: 0 0.9rem 0.5rem; font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
+	.formacao .rotulo-trilho { color: #8a6418; }
+	.profissional .rotulo-trilho { color: var(--accent); }
+	.barras { position: relative; height: calc(var(--linhas) * 4.25rem); }
+	.barra {
+		position: absolute;
+		top: calc(var(--linha) * 4.25rem);
+		min-width: 1.25rem;
+		height: 3.75rem;
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		padding: 0.35rem 0.55rem;
+		overflow: hidden;
+		text-align: left;
+		font: inherit;
+		border-radius: 7px;
+		border: 2px solid #9fbcae;
+		background: #dfe9e3;
+		color: var(--ink);
+		cursor: pointer;
+	}
+	.formacao .barra { background: #f3e6c4; border-color: #c9b27a; }
+	.barra.org { height: 1.75rem; flex-direction: row; gap: 0.5rem; align-items: center; background: transparent; border-style: solid; border-width: 0 0 3px; border-radius: 0; }
+	.barra.org .quando { display: none; }
+	.barra.lab { background: var(--card); border-color: var(--card); color: var(--accent-ink); }
+	.barra.lab .quando { color: #b9cfc4; }
+	.barra.feito { height: 3.25rem; background: var(--surface); border-width: 1px; }
+	.barra.provisorio { border-style: dashed; }
+	.barra.aberta { outline: 3px solid #c2410c; outline-offset: 1px; }
+	.quando { font-family: var(--mono); font-size: 0.7rem; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.nome { font-size: 0.92rem; font-weight: 600; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+	.barra.feito .nome { -webkit-line-clamp: 1; }
+	.apagada { opacity: 0.22; }
+
+	.eixo {
+		position: relative;
+		display: grid;
+		grid-template-columns: repeat(var(--anos), minmax(0, 1fr));
+		margin-top: 1rem;
+		border-block: 2px solid var(--ink);
+		background: var(--surface);
+		font-family: var(--mono);
+		font-size: 0.95rem;
+		font-weight: 500;
+		text-align: center;
+	}
+	.eixo span { padding: 0.45rem 0; border-left: 1px solid var(--line); }
+	.marco {
+		position: absolute;
+		bottom: -0.55rem;
+		width: 1.1rem;
+		height: 1.1rem;
+		margin-left: -0.55rem;
+		padding: 0;
+		transform: rotate(45deg);
+		border: 2px solid var(--surface);
+		background: #c2410c;
+		cursor: pointer;
+	}
+	.marco.aberta { outline: 3px solid var(--ink); }
+	.profissional { margin-top: 0.4rem; }
+
+	.usos { position: relative; height: 2.25rem; margin: 0 0 0.75rem; border-top: 1px dashed var(--line); }
+	.uso { position: absolute; top: 0.4rem; height: 1.5rem; box-sizing: border-box; padding: 0 0.4rem; overflow: hidden; white-space: nowrap; font-size: 0.75rem; line-height: 1.5rem; border-radius: 4px; background: #c2410c; color: #fff; }
+	.uso.provisorio { background: repeating-linear-gradient(45deg, #c2410c 0 6px, #d9622f 6px 12px); }
+
+	.detalhe { margin-top: 1.5rem; padding: 1.5rem 1.75rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+	.vazio { color: var(--muted); }
+	.meta { display: flex; gap: 0.9rem; flex-wrap: wrap; font-family: var(--mono); font-size: 0.85rem; color: var(--accent); }
+	.meta span + span { color: var(--muted); }
+	.tag-prov { padding: 0 0.4rem; border: 1px dashed var(--muted); border-radius: 4px; }
+	h3 { margin-top: 0.5rem; font-family: var(--serif); font-weight: 400; font-size: 1.8rem; line-height: 1.2; }
+	.texto { margin-top: 0.75rem; max-width: 52rem; color: var(--ink-soft); }
+	.sub { margin-top: 1.1rem; font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+	.chips, .feitos, .lista { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; padding: 0; list-style: none; }
+	.chips li { padding: 0.2rem 0.7rem; border-radius: 999px; background: var(--line-soft); font-size: 0.92rem; }
+	.chips li span { color: var(--muted); font-size: 0.8rem; }
+	.chips li.provisorio { border: 1px dashed var(--muted); }
+	.feitos button, .lista button { font: inherit; padding: 0.25rem 0.7rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); cursor: pointer; }
+
+	.bandeja { margin-top: 1.25rem; padding: 1rem 1.25rem; border: 1px dashed var(--muted); border-radius: 12px; }
+	.bandeja summary { cursor: pointer; font-family: var(--mono); font-size: 0.85rem; letter-spacing: 0.06em; text-transform: uppercase; }
+	.bandeja summary span { margin-left: 0.4rem; padding: 0 0.45rem; border-radius: 999px; background: var(--ink); color: var(--bg); }
+	.grupo { margin-top: 0.4rem; font-size: 0.95rem; color: var(--ink-soft); }
+</style>

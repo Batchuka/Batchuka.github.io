@@ -1,0 +1,36 @@
+---
+/*
+ * Uma Nota do mapa de habilidades (da habilidade ou de uma experiência): Markdown com diagramas
+ * chamados por nome, {{diagrama:plataforma}}. O nome vem do índice em ../diagrams/index.ts; um nome
+ * que não está lá para o build, para o erro não ir ao ar calado.
+ */
+import { diagramas, type NomeDiagrama } from '../diagrams/index';
+import { pedacos } from '../../utils/markdown';
+
+interface Props {
+	texto: string;
+}
+
+const partes = pedacos(Astro.props.texto).map((p) => {
+	if (p.tipo === 'texto') return p;
+	if (!(p.nome in diagramas)) {
+		const nomes = Object.keys(diagramas).join(', ');
+		throw new Error(`Nota do mapa: diagrama "${p.nome}" não existe. Use um destes: ${nomes}.`);
+	}
+	return { ...p, Diagrama: diagramas[p.nome as NomeDiagrama] };
+});
+---
+
+<div class="nota">
+	{partes.map((p) => (p.tipo === 'texto' ? <Fragment set:html={p.html} /> : <div class="dg"><p.Diagrama /></div>))}
+</div>
+
+<style>
+	.nota { display: grid; gap: 0.55rem; color: var(--ink-soft); font-size: 0.95rem; line-height: 1.55; }
+	.nota :global(p) { margin: 0; }
+	.nota :global(.nt) { font-weight: 600; color: var(--ink); }
+	.nota :global(ul) { margin: 0; padding-left: 1.2rem; }
+	.nota :global(code) { font-family: var(--mono); font-size: 0.85em; }
+	.nota :global(a) { color: var(--accent); }
+	.dg { margin: 0.3rem 0; }
+</style>

@@ -1,0 +1,153 @@
+---
+/*
+ * A barra da edição local do mapa (ADR 0004 de Batchuka.carreira), que só existe no `npm run dev`:
+  * o seletor Página/Completo, a pendência (habilidades visíveis sem nenhuma evidência; a evidência
+ * nasce dentro do cartão, numa experiência) e o script que envia cada formulário `data-op` ao
+ * endpoint local (dev/bancos-local.mjs), que grava no perfil.db por `python -m bancos editar`.
+ * Depois de gravar, o servidor exporta o JSON de novo e recarrega a página; o script reabre a
+ * habilidade que estava aberta.
+ */
+import type { Dados, Modo } from '../../lib/mapa';
+import { semEvidencia } from '../../lib/mapa';
+
+interface Props {
+	dados: Dados;
+	modo: Modo;
+	lang: 'pt' | 'en';
+}
+
+const { dados, modo, lang } = Astro.props;
+const semProva = semEvidencia(dados);
+const t = {
+	pt: {
+		titulo: 'Edição local', pagina: 'Página', completo: 'Completo',
+		dicaModo: 'Página: como vai ao ar. Completo: também as escondidas, apagadas.',
+		semProva: 'habilidades no mapa sem evidência', confirma: 'Apagar esta evidência?',
+	},
+	en: {
+		titulo: 'Local editing', pagina: 'Page', completo: 'Full',
+		dicaModo: 'Page: as published. Full: hidden skills too, faded.',
+		semProva: 'skills on the map without evidence', confirma: 'Delete this evidence?',
+	},
+}[lang];
+---
+
+<div class="edicao" data-confirma={t.confirma}>
+	<p class="barra">
+		<strong>{t.titulo}</strong>
+		<span class="modos" title={t.dicaModo}>
+			<button type="button" data-modo="pagina" class:list={{ on: modo === 'pagina' }}>{t.pagina}</button>
+			<button type="button" data-modo="completo" class:list={{ on: modo === 'completo' }}>{t.completo}</button>
+		</span>
+		<span class="conta">{semProva.length} {t.semProva}</span>
+		<span class="status" role="status"></span>
+	</p>
+
+	<details>
+		<summary>{semProva.length} {t.semProva}</summary>
+		<p class="chips">
+			{semProva.map((h) => <button type="button" class={`l${h.nivel}`} data-abrir-skill={h.id}>{h.nome_pt}</button>)}
+		</p>
+	</details>
+</div>
+
+<script>
+	/*
+	 * Cada formulário `data-op` vira uma operação de `python -m bancos editar`: os campos com
+	 * data-tipo="num" vão como número, "bool" (caixa de marcar) como verdadeiro/falso e "lista" como
+	 * lista de números; campo vazio de número fica de fora; texto vazio apaga.
+	 */
+	const status = document.querySelector<HTMLElement>('.edicao .status');
+	const avisar = (texto: string, erro = false) => {
+		if (!status) return;
+		status.textContent = texto;
+		status.classList.toggle('erro', erro);
+	};
+	const valor = (el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement) => {
+		const tipo = el.dataset.tipo;
+		if (tipo === 'bool') return (el as HTMLInputElement).checked;
+		if (tipo === 'num') return el.value === '' ? undefined : Number(el.value);
+		if (tipo === 'lista') return el.value.split(',').filter(Boolean).map(Number);
+		return el.value;
+	};
+	async function enviar(form: HTMLFormElement, botao?: HTMLButtonElement | null) {
+		if (form.hasAttribute('data-confirmar') && !confirm(document.querySelector<HTMLElement>('.edicao')?.dataset.confirma ?? '?')) return;
+		const op: Record<string, unknown> = { op: form.dataset.op };
+		form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea').forEach((el) => {
+			if (!el.name || (el instanceof HTMLInputElement && el.type === 'checkbox' && el.dataset.tipo !== 'bool')) return;
+			const v = valor(el);
+			if (v !== undefined) op[el.name] = v;
+		});
+		if (botao?.name) op[botao.name] = valor(botao);
+		const aberta = document.querySelector<HTMLElement>('#skills .tag[aria-expanded="true"]')?.dataset.skillId;
+		if (aberta) sessionStorage.setItem('mapa:aberta', aberta);
+		sessionStorage.setItem('mapa:scroll', String(window.scrollY));
+		avisar('gravando…');
+		try {
+			const r = await fetch('/__bancos/editar', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify(op),
+			});
+			const j = await r.json();
+			if (!j.ok) throw new Error(j.erro);
+			avisar('gravado; recarregando…');
+		} catch (e) {
+			avisar(String((e as Error).message ?? e), true);
+		}
+	}
+	document.addEventListener('submit', (e) => {
+		const form = e.target as HTMLFormElement;
+		if (!form.matches('form[data-op]')) return;
+		e.preventDefault();
+		enviar(form, (e as SubmitEvent).submitter as HTMLButtonElement | null);
+	});
+	document.addEventListener('change', (e) => {
+		const el = e.target as HTMLInputElement;
+		if (el.type === 'checkbox' && el.dataset.tipo === 'bool') {
+			const form = el.closest<HTMLFormElement>('form[data-op]');
+			if (form) enviar(form);
+		}
+	});
+	/* O modo fica no servidor local (o Astro não passa ?parâmetros às páginas estáticas no dev). */
+	document.querySelectorAll<HTMLButtonElement>('.edicao [data-modo]').forEach((b) =>
+		b.addEventListener('click', () => {
+			const aberta = document.querySelector<HTMLElement>('#skills .tag[aria-expanded="true"]')?.dataset.skillId;
+			if (aberta) sessionStorage.setItem('mapa:aberta', aberta);
+			sessionStorage.setItem('mapa:scroll', String(window.scrollY));
+			fetch('/__bancos/modo', { method: 'POST', body: JSON.stringify({ modo: b.dataset.modo }) });
+		}),
+	);
+	document.querySelectorAll<HTMLElement>('[data-abrir-skill]').forEach((b) =>
+		b.addEventListener('click', () => document.dispatchEvent(new CustomEvent('mapa:abrir', { detail: b.dataset.abrirSkill }))),
+	);
+</script>
+
+<style>
+	.edicao { margin-top: 1rem; padding: 0.7rem 0.9rem; border: 1px dashed var(--accent); border-radius: 6px; background: var(--surface); display: grid; gap: 0.5rem; font-size: 0.85rem; }
+	.barra { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin: 0; }
+	.barra strong { font-family: var(--mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); }
+	.modos { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+	.modos button { font: inherit; padding: 0.15rem 0.6rem; border: 0; background: var(--bg); color: var(--ink); cursor: pointer; }
+	.modos button.on { background: var(--accent); color: var(--accent-ink); }
+	.conta { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+	.status { font-family: var(--mono); font-size: 0.7rem; color: var(--accent); }
+	.status.erro { color: #9b2c2c; }
+	summary { cursor: pointer; color: var(--accent); }
+	.ed { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+	.ed button, .ed select, .ed input { font: inherit; padding: 0.2rem 0.55rem; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); }
+	.ed button { cursor: pointer; border-color: var(--accent); }
+	.ed .perigo { border-color: #9b2c2c; color: #9b2c2c; }
+	.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.5rem; margin-top: 0.6rem; }
+	.grade label { display: grid; gap: 0.15rem; font-size: 0.75rem; color: var(--muted); }
+	.grade select, .grade input { width: 100%; box-sizing: border-box; }
+	.grade .larga { grid-column: 1 / -1; margin: 0; }
+	.grade button { justify-self: start; }
+	.chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0 0; }
+	.chips button { font: inherit; padding: 0.15rem 0.6rem; border: 1.5px solid var(--accent); border-radius: 999px; cursor: pointer; background: var(--bg); }
+	.chips .l1 { background: #ead9a0; }
+	.chips .l2 { background: #bfd29b; }
+	.chips .l3 { background: #8fb98f; }
+	.chips .l4 { background: #4f8a6c; color: var(--accent-ink); }
+	.chips .l5 { background: var(--accent); color: var(--accent-ink); }
+</style>

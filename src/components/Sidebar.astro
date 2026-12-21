@@ -1,10 +1,9 @@
 ---
 /*
- * Barra de navegação no topo (até 2026-12-20 era uma barra lateral fixa): a marca, as seções
- * numeradas e o seletor PT/EN, presa ao topo ao rolar. O local e a cidadania foram para a
- * abertura. Em tela estreita, as seções vão para uma segunda linha que rola na horizontal.
+ * Barra de navegação no topo (até 2026-12-20 era uma barra lateral fixa): as seções à esquerda
+ * (só o nome, sem número) e o seletor PT/EN à direita, presa ao topo ao rolar. Sem marca nem nome
+ * desde 2026-12-21. Em tela estreita, as seções rolam na horizontal, e o idioma fica fixo.
  */
-import { site } from '../data/site';
 import { getLangFromUrl, useTranslations } from '../i18n/ui';
 import { sections } from '../data/sections';
 import LangSwitch from './LangSwitch.astro';
@@ -15,18 +14,12 @@ const t = useTranslations(lang);
 
 <header class="topbar">
 	<div class="inner">
-		<a class="brand" href="#top">
-			<span class="brand-mark" aria-hidden="true">{site.initial}</span>
-			<span class="brand-name">{site.name}</span>
-		</a>
-
 		<nav class="side-nav" aria-label={lang === 'pt' ? 'Seções' : 'Sections'}>
 			<ol>
 				{
-					sections.map((s, i) => (
+					sections.map((s) => (
 						<li>
 							<a href={`#${s}`} data-section={s}>
-								<span class="num">{String(i + 1).padStart(2, '0')}</span>
 								<span class="label">{t(`nav.${s}`)}</span>
 							</a>
 						</li>
@@ -104,36 +97,6 @@ const t = useTranslations(lang);
 		padding: 0.85rem var(--pad);
 	}
 
-	.brand {
-		display: flex;
-		align-items: center;
-		gap: 0.8rem;
-		flex: none;
-		text-decoration: none;
-	}
-
-	.brand-mark {
-		display: grid;
-		place-items: center;
-		flex: none;
-		width: 2.3rem;
-		height: 2.3rem;
-		border: 1px solid var(--ink);
-		font-family: var(--serif);
-		font-size: 1.35rem;
-		color: var(--ink-soft);
-	}
-
-	.brand-name {
-		font-family: var(--serif);
-		font-size: 1.1rem;
-		line-height: 1;
-		text-transform: uppercase;
-		letter-spacing: -0.01em;
-		white-space: nowrap;
-		color: var(--ink-soft);
-	}
-
 	.side-nav {
 		flex: 1;
 		min-width: 0;
@@ -144,7 +107,7 @@ const t = useTranslations(lang);
 		margin: 0;
 		padding: 0;
 		display: flex;
-		justify-content: center;
+		justify-content: flex-start;
 		gap: 1.75rem;
 	}
 
@@ -158,11 +121,6 @@ const t = useTranslations(lang);
 		text-decoration: none;
 		color: var(--muted);
 		transition: color 0.15s;
-	}
-
-	.num {
-		font-family: var(--mono);
-		font-size: 0.68rem;
 	}
 
 	.label {
@@ -187,17 +145,14 @@ const t = useTranslations(lang);
 		background: var(--accent);
 	}
 
-	/* Estreito: marca e idioma na primeira linha; as seções embaixo, rolando na horizontal. */
+	/* Estreito: uma linha só; as seções rolam na horizontal e o idioma fica fixo à direita. */
 	@media (max-width: 900px) {
 		.inner {
-			flex-wrap: wrap;
-			justify-content: space-between;
-			padding-block: 0.7rem 0;
+			gap: 1rem;
+			padding-block: 0.6rem;
 		}
 
 		.side-nav {
-			order: 3;
-			flex-basis: 100%;
 			overflow-x: auto;
 			scrollbar-width: none;
 		}
@@ -207,9 +162,8 @@ const t = useTranslations(lang);
 		}
 
 		.side-nav ol {
-			justify-content: flex-start;
 			gap: 1.4rem;
-			padding-bottom: 0.6rem;
+			padding-bottom: 0.35rem;
 		}
 
 		.label {

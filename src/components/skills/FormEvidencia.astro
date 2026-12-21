@@ -1,0 +1,64 @@
+---
+/*
+ * O formulário de uma evidência na edição local (só no `npm run dev`): criar uma nova numa das
+ * experiências da habilidade, ou alterar uma que existe (`ev`), inclusive trocando de experiência.
+ * O script de Edicao.astro envia o `data-op` a `python -m bancos editar`. Ao alterar, campo de texto
+ * esvaziado apaga (a nota, a data); o título e o endereço são obrigatórios.
+ */
+import type { Evidencia, Experiencia } from '../../lib/mapa';
+
+interface Props {
+	experiencias: Experiencia[];
+	lang: 'pt' | 'en';
+	/* a evidência a alterar, com a experiência de onde vem; sem ela, o formulário cria */
+	ev?: Evidencia & { experiencia_id: number };
+}
+
+const { experiencias, lang, ev } = Astro.props;
+const t = {
+	pt: {
+		exp: 'Experiência (fase)', tipo: 'Tipo', titulo: 'Título', url: 'Endereço (https://… ou /photos/…)',
+		data: 'Data (AAAA-MM)', nota: 'Nota curta ([texto](https://…) vira link)', criar: 'Criar', salvar: 'Salvar',
+		tipos: { link: 'link', imagem: 'imagem', video: 'vídeo', repositorio: 'repositório' },
+		ctx: { profissional: 'profissional', academico: 'acadêmico', pessoal: 'projeto pessoal', nao_classificado: '—' },
+	},
+	en: {
+		exp: 'Experience (phase)', tipo: 'Type', titulo: 'Title', url: 'Address (https://… or /photos/…)',
+		data: 'Date (YYYY-MM)', nota: 'Short note ([text](https://…) becomes a link)', criar: 'Create', salvar: 'Save',
+		tipos: { link: 'link', imagem: 'image', video: 'video', repositorio: 'repository' },
+		ctx: { profissional: 'professional', academico: 'academic', pessoal: 'personal project', nao_classificado: '—' },
+	},
+}[lang];
+---
+
+<form class="ed grade" data-op={ev ? 'evidencia_alterar' : 'evidencia_criar'}>
+	{ev && <input type="hidden" name="id" value={ev.id} data-tipo="num" />}
+	<label class="larga">{t.exp}
+		<select name="experiencia_id" data-tipo="num" required>
+			{experiencias.map((e) => (
+				<option value={e.id} selected={e.id === ev?.experiencia_id}>
+					{e.fase} · {t.ctx[e.contexto as keyof typeof t.ctx]} · {e.nivel}
+				</option>
+			))}
+		</select>
+	</label>
+	<label>{t.tipo}
+		<select name="tipo">
+			{Object.entries(t.tipos).map(([v, r]) => <option value={v} selected={v === ev?.tipo}>{r}</option>)}
+		</select>
+	</label>
+	<label>{t.titulo}<input name="titulo" required value={ev?.titulo} /></label>
+	<label class="larga">{t.url}<input name="url" required pattern="(https?://|/[^/]).*" value={ev?.url} /></label>
+	<label>{t.data}<input name="data" pattern="\d{4}(-\d{2})?" value={ev?.data ?? ''} /></label>
+	<label class="larga">{t.nota}<textarea name="nota" rows="2">{ev?.nota ?? ''}</textarea></label>
+	<button type="submit">{ev ? t.salvar : t.criar}</button>
+</form>
+
+<style>
+	.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.5rem; margin-top: 0.4rem; font-family: var(--sans); font-size: 0.85rem; }
+	label { display: grid; gap: 0.15rem; font-size: 0.75rem; color: var(--muted); }
+	.larga { grid-column: 1 / -1; }
+	select, input, textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 0.85rem; padding: 0.2rem 0.55rem; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); }
+	textarea { resize: vertical; }
+	button { justify-self: start; font: inherit; padding: 0.2rem 0.55rem; border: 1px solid var(--accent); border-radius: 5px; background: var(--bg); color: var(--ink); cursor: pointer; }
+</style>

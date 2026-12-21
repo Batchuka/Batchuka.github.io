@@ -6,8 +6,12 @@ const lab = 'https://github.com/Green-Cinnamon-Labs';
 export const home = {
 	pt: {
 		hero: {
-			title: 'Desenvolvo sistemas de automação, backends orientados a eventos e supervisão de processos industriais.',
-			lead: 'Gosto de entender por que as coisas são como são. Meu primeiro impulso não é o atalho: vou a fundo, abstraio o problema e só então chego a uma solução simples e concisa, que não precise ser resolvida de novo, quase sempre com uma ideia emprestada de outra área. Tenho uma veia forte para padronizar e automatizar, e me dou bem com refatoração, design e arquitetura de produto. Mas sei a urgência das coisas, e sei ser pragmático quando precisa.',
+			lead: [
+				'Eu sou um Engenheiro de Controle e Automação por formação e tenho mais de 5 anos de experiência como Engenheiro de Software. Liderei desenvolvedores, fui responsável por elicitar, arquitetar, coordenar e implementar vários projetos até a produção — além de conduzir a sustentação e a evolução dos produtos.',
+				'Eu ajudei a atender mais de 200 clientes dos clientes da WM Trading com minhas automações, diretamente. Reduzi mais de 4.500 horas de trabalho manual por ano. Ajudei a empresa a consolidar uma startup chamada Simple Hubi, onde implementei PoCs de agentes com IA ainda em 2024, quando a coisa era incipiente.',
+				'Sempre fui naturalmente alçado à posição de líder porque sou perspicaz, porque tenho visão; e sou assim porque sempre vou fundo nas coisas que preciso entender. Eu tenho a necessidade de entender por que as coisas são do jeito que são e de propor uma maneira melhor.',
+				'Tenho uma veia de metodologia científica muito forte. Tive a oportunidade de participar de duas iniciações científicas ao longo da minha formação e estou almejando mais: estou buscando mestrado e escrevo e submeto artigos em congressos, como o IEEE ICIT 2027 (International Conference on Industrial Technology), em Florianópolis.',
+			],
 			card: {
 				kicker: 'Green Cinnamon Labs',
 				title: 'Meu laboratório para problemas que dão trabalho.',
@@ -48,7 +52,7 @@ export const home = {
 				[
 					{
 						value: 'Multidisciplinar',
-						text: 'habilidades em 9 das categorias da Lightcast, de TI e engenharia a IA e ciência',
+						text: 'habilidades em múltiplas categorias da Lightcast, de TI e engenharia a IA e ciência. Confira no mapa:',
 						link: 'Habilidades',
 						href: '#skills',
 					},
@@ -107,8 +111,12 @@ export const home = {
 	},
 	en: {
 		hero: {
-			title: 'I build automation systems, event-driven backends and industrial process supervision.',
-			lead: 'I like to understand why things are the way they are. My first instinct is not the shortcut: I go deep, abstract the problem and only then reach a simple, concise solution that never needs solving again, usually with an idea borrowed from another field. I have a strong streak for standardizing and automating, and I do well at refactoring, design and product architecture. But I know when things are urgent, and I can be pragmatic when it counts.',
+			lead: [
+				'I am a Control and Automation Engineer by training, with more than 5 years of experience as a Software Engineer. I have led developers and been responsible for eliciting, architecting, coordinating and implementing several projects all the way to production, as well as running the support and evolution of the products.',
+				'With my automations, I directly helped serve more than 200 customers of WM Trading’s clients. I cut more than 4,500 hours of manual work a year. I helped the company consolidate a startup called Simple Hubi, where I built AI agent PoCs back in 2024, when the field was still in its infancy.',
+				'I have always been naturally raised to leadership because I am perceptive, because I have vision; and I am like that because I always go deep into the things I need to understand. I need to understand why things are the way they are, and to propose a better way.',
+				'I have a strong streak for scientific method. I took part in two undergraduate research projects during my degree and I want more: I am pursuing a master’s degree, and I write and submit papers to conferences, such as IEEE ICIT 2027 (International Conference on Industrial Technology) in Florianópolis.',
+			],
 			card: {
 				kicker: 'Green Cinnamon Labs',
 				title: 'My lab for problems that take work.',
@@ -149,7 +157,7 @@ export const home = {
 				[
 					{
 						value: 'Multidisciplinary',
-						text: 'skills in 9 Lightcast categories, from IT and engineering to AI and science',
+						text: 'skills across multiple Lightcast categories, from IT and engineering to AI and science. See the map:',
 						link: 'Skills',
 						href: '#skills',
 					},

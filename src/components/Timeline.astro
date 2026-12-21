@@ -1,18 +1,19 @@
 ---
 /*
  * Linha do tempo horizontal (Batchuka.carreira, ADR 0003): uma coluna por ano, a formação em cima do eixo e o trabalho
- * e os projetos embaixo. As experiências e os papéis dentro delas são os blocos longos; os feitos são barras menores;
+ * e os projetos embaixo. As fases e os papéis dentro delas são os blocos longos; os feitos são barras menores;
  * os marcos (o primeiro contato com cada habilidade) ficam no eixo. Clicar abre o detalhe embaixo. Escolher uma
  * habilidade mostra os períodos em que foi usada e apaga o resto. O que não tem data vai para a bandeja "Sem data".
  *
  * Os dados vêm de src/data/linha-do-tempo.json (`python -m bancos exportar-linha-do-tempo`), que leva o que ainda não
- * foi confirmado e por isso fica fora do git: sem ele, a seção não aparece.
+ * foi confirmado e por isso fica fora do git: sem ele, a seção não aparece. Os nomes são os da ADR 0004 de
+ * Batchuka.carreira: FASE é o bloco (a formação, o emprego, o projeto) e EXPERIÊNCIA é a habilidade numa fase.
  */
 import { getLangFromUrl } from '../i18n/ui';
 import SectionHead from './SectionHead.astro';
 
 const arquivos = import.meta.glob('../data/linha-do-tempo.json', { eager: true, import: 'default' });
-const dados: any = Object.values(arquivos)[0] ?? { experiencias: [], feitos: [], evidencias: [], habilidades: {}, marcos: [], sem_data: {} };
+const dados: any = Object.values(arquivos)[0] ?? { fases: [], feitos: [], experiencias: [], habilidades: {}, marcos: [], sem_data: {} };
 const lang = getLangFromUrl(Astro.url);
 const t = {
 	pt: {
@@ -26,7 +27,7 @@ const t = {
 		periodos: 'períodos marcados embaixo do quadro',
 		semData: 'Sem data',
 		semDataLead: 'Ainda não estão na linha do tempo porque não têm início.',
-		exps: 'Experiências', feitos: 'Feitos', evids: 'Habilidades por experiência',
+		fases: 'Fases', feitos: 'Feitos', exps: 'Habilidades por fase',
 		aConfirmar: 'a confirmar',
 		marco: 'Primeiro contato',
 		porque: 'Por quê',
@@ -45,7 +46,7 @@ const t = {
 		periodos: 'periods shown under the chart',
 		semData: 'Undated',
 		semDataLead: 'Not on the timeline yet because they have no start date.',
-		exps: 'Experiences', feitos: 'Achievements', evids: 'Skills by experience',
+		fases: 'Phases', feitos: 'Achievements', exps: 'Skills by phase',
 		aConfirmar: 'to confirm',
 		marco: 'First contact',
 		porque: 'Why',
@@ -60,7 +61,7 @@ const ger = String(dados.gerado_em ?? new Date().toISOString()).slice(0, 7);
 const mes = (v: string, fim = false) => (v.length === 4 ? +v * 12 + (fim ? 11 : 0) : +v.slice(0, 4) * 12 + +v.slice(5, 7) - 1);
 const intervalo = (ini: string, fim: string | null) => [mes(ini), fim ? mes(fim, true) : mes(ger)] as const;
 
-const datados = [...dados.experiencias, ...dados.feitos, ...dados.evidencias].filter((x: any) => x.inicio);
+const datados = [...dados.fases, ...dados.feitos, ...dados.experiencias].filter((x: any) => x.inicio);
 const anos = datados.flatMap((x: any) => [+x.inicio.slice(0, 4), +(x.fim ?? ger).slice(0, 4)]);
 const ano0 = Math.min(2016, ...anos);
 const ano1 = Math.max(+ger.slice(0, 4), ...anos);
@@ -82,13 +83,13 @@ const hab = (id: number) => dados.habilidades[String(id)] ?? {};
 const nomeHab = (id: number) => (lang === 'pt' ? hab(id).nome_pt : hab(id).nome_en || hab(id).nome_pt);
 const titulo = (f: any) => (lang === 'en' && f.titulo_en ? f.titulo_en : f.titulo_pt);
 const relato = (f: any) => (lang === 'en' && f.relato_en ? f.relato_en : f.relato_pt);
-const expDe = new Map<number, any>(dados.experiencias.map((e: any) => [e.id, e]));
+const faseDe = new Map<number, any>(dados.fases.map((e: any) => [e.id, e]));
 /*
- * Uma experiência e os papéis dentro dela (em qualquer profundidade): o bloco principal resume a família toda. Os
- * anexos (experiencia.anexo, como as ICs da Engenharia) têm bloco próprio, colado embaixo do pai, e ficam de fora.
+ * Uma fase e os papéis dentro dela (em qualquer profundidade): o bloco principal resume a família toda. Os
+ * anexos (fase.anexo, como as ICs da Engenharia) têm bloco próprio, colado embaixo do pai, e ficam de fora.
  */
-const familia = (id: number): number[] => [id, ...dados.experiencias.filter((e: any) => e.pai === id && !e.anexo).flatMap((e: any) => familia(e.id))];
-const papeisDe = (id: number) => dados.experiencias.filter((e: any) => e.pai === id && !e.anexo);
+const familia = (id: number): number[] => [id, ...dados.fases.filter((e: any) => e.pai === id && !e.anexo).flatMap((e: any) => familia(e.id))];
+const papeisDe = (id: number) => dados.fases.filter((e: any) => e.pai === id && !e.anexo);
 
 /* Empacota barras em linhas sem sobreposição (a primeira linha livre). */
 function empacotar<T extends { a: number; b: number }>(itens: T[]) {
@@ -103,22 +104,22 @@ function empacotar<T extends { a: number; b: number }>(itens: T[]) {
 		});
 }
 
-/* Habilidades de um feito e de uma experiência (pelas evidências), para o detalhe e para o filtro. */
-const habsDoFeito = (id: number) => dados.evidencias.filter((e: any) => e.feitos.includes(id));
-const habsDaExp = (id: number) => {
+/* Habilidades de um feito e de uma fase (pelas experiências), para o detalhe e para o filtro. */
+const habsDoFeito = (id: number) => dados.experiencias.filter((e: any) => e.feitos.includes(id));
+const habsDaFase = (id: number) => {
 	const ids = familia(id);
-	return dados.evidencias.filter((e: any) => ids.includes(e.experiencia));
+	return dados.experiencias.filter((e: any) => ids.includes(e.fase));
 };
 /*
- * As habilidades do bloco: as que ele marcou como destaque (evidencia.destaque no perfil.db); sem nenhuma marcada, as de
+ * As habilidades do bloco: as que ele marcou como destaque (experiencia.destaque no perfil.db); sem nenhuma marcada, as de
  * maior nível, as confirmadas antes, uma vez cada.
  */
 const MAX_TOPS = 5;
 function principais(id: number): number[] {
-	const escolhidas = [...new Set(habsDaExp(id).filter((e: any) => e.destaque).map((e: any) => e.habilidade as number))];
+	const escolhidas = [...new Set(habsDaFase(id).filter((e: any) => e.destaque).map((e: any) => e.habilidade as number))];
 	if (escolhidas.length) return escolhidas;
 	const melhor = new Map<number, any>();
-	for (const e of habsDaExp(id)) {
+	for (const e of habsDaFase(id)) {
 		const m = melhor.get(e.habilidade);
 		if (!m || e.nivel > m.nivel || (e.nivel === m.nivel && e.confirmada && !m.confirmada)) melhor.set(e.habilidade, e);
 	}
@@ -138,18 +139,18 @@ const orgDe = (e: any) => {
 type Barra = { id: string; a: number; b: number; rotulo: string; org: string; sub: string; classe: string; habs: number[]; tops: number[]; confirmado: boolean };
 function barra(e: any, classe: string): Barra {
 	const [a, b] = intervalo(e.inicio, e.fim);
-	return { id: `e${e.id}`, a, b, rotulo: e.nome, org: orgDe(e), sub: periodo(e), classe, habs: habsDaExp(e.id).map((x: any) => x.habilidade), tops: principais(e.id), confirmado: true };
+	return { id: `e${e.id}`, a, b, rotulo: e.nome, org: orgDe(e), sub: periodo(e), classe, habs: habsDaFase(e.id).map((x: any) => x.habilidade), tops: principais(e.id), confirmado: true };
 }
 /*
  * Os blocos principais e, colados embaixo de cada um, os anexos dele. Um bloco com anexos ocupa várias faixas seguidas
  * (a dele e as dos anexos), e o empacotamento procura a primeira posição em que todas estão livres.
  */
 function trilho(nome: 'formacao' | 'profissional') {
-	const grupos = dados.experiencias
+	const grupos = dados.fases
 		.filter((e: any) => e.inicio && !e.pai && e.trilho === nome)
 		.map((e: any) => ({
 			bloco: barra(e, e.tipo === 'projeto' ? 'lab' : 'bloco'),
-			anexos: empacotar(dados.experiencias.filter((x: any) => x.pai === e.id && x.anexo && x.inicio).map((x: any) => barra(x, 'anexo'))),
+			anexos: empacotar(dados.fases.filter((x: any) => x.pai === e.id && x.anexo && x.inicio).map((x: any) => barra(x, 'anexo'))),
 		}))
 		.sort((x: any, y: any) => x.bloco.a - y.bloco.a || y.bloco.b - x.bloco.b);
 	const fins: number[] = [];
@@ -167,11 +168,11 @@ function trilho(nome: 'formacao' | 'profissional') {
 const trilhos = { formacao: trilho('formacao'), profissional: trilho('profissional') };
 
 const marcos = dados.marcos.map((m: any) => ({ ...m, x: (((mes(m.data) - ano0 * 12 + 0.5) / total) * 100).toFixed(3) }));
-const usos = dados.evidencias
+const usos = dados.experiencias
 	.filter((e: any) => e.inicio)
 	.map((e: any) => {
 		const [a, b] = intervalo(e.inicio, e.fim);
-		return { ...e, estilo: pos(a, b), periodo: periodo(e), onde: expDe.get(e.experiencia)?.nome };
+		return { ...e, estilo: pos(a, b), periodo: periodo(e), onde: faseDe.get(e.fase)?.nome };
 	});
 const comUso = [...new Set(usos.map((u: any) => u.habilidade))]
 	.map((id) => ({ id, nome: nomeHab(id as number) }))
@@ -179,29 +180,29 @@ const comUso = [...new Set(usos.map((u: any) => u.habilidade))]
 
 /* Os detalhes, um por item clicável; o script mostra o escolhido. */
 const detalhes = [
-	...dados.experiencias.map((e: any) => ({
-		id: `e${e.id}`, quando: e.inicio ? periodo(e) : t.semData, onde: e.pai ? expDe.get(e.pai)?.nome : e.organizacao, titulo: e.nome, texto: '', motivo: null as string | null,
-		papeis: papeisDe(e.id), feitos: dados.feitos.filter((f: any) => familia(e.id).includes(f.experiencia)), habs: habsDaExp(e.id), confirmado: true,
+	...dados.fases.map((e: any) => ({
+		id: `e${e.id}`, quando: e.inicio ? periodo(e) : t.semData, onde: e.pai ? faseDe.get(e.pai)?.nome : e.organizacao, titulo: e.nome, texto: '', motivo: null as string | null,
+		papeis: papeisDe(e.id), feitos: dados.feitos.filter((f: any) => familia(e.id).includes(f.fase)), habs: habsDaFase(e.id), confirmado: true,
 	})),
 	...dados.feitos.map((f: any) => ({
-		id: `f${f.id}`, quando: f.inicio ? periodo(f) : t.semData, onde: expDe.get(f.experiencia)?.nome, titulo: titulo(f), texto: relato(f) ?? '', motivo: null as string | null,
+		id: `f${f.id}`, quando: f.inicio ? periodo(f) : t.semData, onde: faseDe.get(f.fase)?.nome, titulo: titulo(f), texto: relato(f) ?? '', motivo: null as string | null,
 		papeis: [], feitos: [], habs: habsDoFeito(f.id), confirmado: f.confirmado,
 	})),
 	...marcos.map((m: any) => ({
-		id: `m${m.habilidade}`, quando: `${t.marco} · ${nomeMes(m.data)}`, onde: expDe.get(m.experiencia)?.nome, titulo: nomeHab(m.habilidade), texto: '', motivo: m.motivo ?? t.semMotivo,
+		id: `m${m.habilidade}`, quando: `${t.marco} · ${nomeMes(m.data)}`, onde: faseDe.get(m.fase)?.nome, titulo: nomeHab(m.habilidade), texto: '', motivo: m.motivo ?? t.semMotivo,
 		papeis: [], feitos: [], habs: [], confirmado: true,
 	})),
 ];
 
 const sd = dados.sem_data ?? {};
-const semExps = dados.experiencias.filter((e: any) => (sd.experiencias ?? []).includes(e.id));
+const semFases = dados.fases.filter((e: any) => (sd.fases ?? []).includes(e.id));
 const semFeitos = dados.feitos.filter((f: any) => (sd.feitos ?? []).includes(f.id));
-const semEvid = new Map<string, any[]>();
-for (const e of dados.evidencias.filter((x: any) => (sd.evidencias ?? []).includes(x.id))) {
-	const onde = expDe.get(e.experiencia)?.nome ?? '?';
-	semEvid.set(onde, [...(semEvid.get(onde) ?? []), e]);
+const semExps = new Map<string, any[]>();
+for (const e of dados.experiencias.filter((x: any) => (sd.experiencias ?? []).includes(x.id))) {
+	const onde = faseDe.get(e.fase)?.nome ?? '?';
+	semExps.set(onde, [...(semExps.get(onde) ?? []), e]);
 }
-const nSem = semExps.length + semFeitos.length + [...semEvid.values()].reduce((n, l) => n + l.length, 0);
+const nSem = semFases.length + semFeitos.length + [...semExps.values()].reduce((n, l) => n + l.length, 0);
 ---
 
 <section class="section" id="timeline" data-periodos={t.periodos}>
@@ -304,10 +305,10 @@ const nSem = semExps.length + semFeitos.length + [...semEvid.values()].reduce((n
 		<details class="bandeja">
 			<summary>{t.semData} <span>{nSem}</span></summary>
 			<p class="texto">{t.semDataLead}</p>
-			{semExps.length > 0 && (
+			{semFases.length > 0 && (
 				<>
-					<p class="sub">{t.exps} ({semExps.length})</p>
-					<ul class="lista">{semExps.map((e: any) => <li><button type="button" data-abre={`e${e.id}`}>{e.nome}</button></li>)}</ul>
+					<p class="sub">{t.fases} ({semFases.length})</p>
+					<ul class="lista">{semFases.map((e: any) => <li><button type="button" data-abre={`e${e.id}`}>{e.nome}</button></li>)}</ul>
 				</>
 			)}
 			{semFeitos.length > 0 && (
@@ -316,10 +317,10 @@ const nSem = semExps.length + semFeitos.length + [...semEvid.values()].reduce((n
 					<ul class="lista">{semFeitos.map((f: any) => <li><button type="button" data-abre={`f${f.id}`}>{titulo(f)}</button></li>)}</ul>
 				</>
 			)}
-			{semEvid.size > 0 && (
+			{semExps.size > 0 && (
 				<>
-					<p class="sub">{t.evids}</p>
-					{[...semEvid.entries()].map(([onde, lista]) => (
+					<p class="sub">{t.exps}</p>
+					{[...semExps.entries()].map(([onde, lista]) => (
 						<p class="grupo"><strong>{onde}</strong> ({lista.length}): {lista.map((e: any) => nomeHab(e.habilidade)).join(', ')}</p>
 					))}
 				</>

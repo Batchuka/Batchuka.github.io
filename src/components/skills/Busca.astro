@@ -1,0 +1,114 @@
+---
+/*
+ * Campo de pesquisa do mapa de habilidades: acha uma habilidade pelo nome (PT ou EN, sem ligar para
+ * acento nem maiúscula) e abre o cartão dela. Abrir é com o mapa: o clique dispara o evento
+ * `mapa:abrir`, que o SkillsMap.astro escuta (troca a categoria, o bloco e abre a habilidade).
+ * Os resultados são todos desenhados no build e só aparecem ou somem: nada de dado em JSON na página.
+ */
+export interface ItemBusca {
+	id: number;
+	nome: string;
+	outro: string | null;
+	nivel: number;
+	onde: string;
+}
+
+interface Props {
+	itens: ItemBusca[];
+	lang: 'pt' | 'en';
+}
+
+const { itens, lang } = Astro.props;
+const t = {
+	pt: { rotulo: 'Procurar habilidade', dica: 'Procurar uma habilidade (ex.: Python, SQL, Kalman)', nada: 'Nenhuma habilidade com esse nome.' },
+	en: { rotulo: 'Search skills', dica: 'Search a skill (e.g. Python, SQL, Kalman)', nada: 'No skill by that name.' },
+}[lang];
+/* o mesmo texto que o script compara: minúsculo e sem acento */
+const normal = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+---
+
+<div class="busca" data-busca>
+	<label class="rot" for={`busca-${lang}`}>{t.rotulo}</label>
+	<input id={`busca-${lang}`} type="search" placeholder={t.dica} autocomplete="off" spellcheck="false" />
+	<ul class="res" hidden>
+		{
+			itens.map((h) => (
+				<li hidden>
+					<button type="button" data-abrir={h.id} data-texto={normal(`${h.nome} ${h.outro ?? ''}`)}>
+						<i class={`n l${h.nivel}`}>{h.nivel}</i>
+						<span class="nm">{h.nome}</span>
+						<span class="onde">{h.onde}</span>
+					</button>
+				</li>
+			))
+		}
+		<li class="nada" hidden>{t.nada}</li>
+	</ul>
+</div>
+
+<script>
+	const MAX = 12;
+	const normal = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+	document.querySelectorAll<HTMLElement>('[data-busca]').forEach((caixa) => {
+		const campo = caixa.querySelector<HTMLInputElement>('input')!;
+		const lista = caixa.querySelector<HTMLElement>('.res')!;
+		const itens = [...lista.querySelectorAll<HTMLButtonElement>('button[data-abrir]')];
+		const nada = lista.querySelector<HTMLElement>('.nada')!;
+		const filtrar = () => {
+			const q = normal(campo.value);
+			/* o que começa com o texto vem antes do que só o contém */
+			const ordem = q ? [
+				...itens.filter((b) => (b.dataset.texto ?? '').split(' ').some((p) => p.startsWith(q))),
+				...itens.filter((b) => (b.dataset.texto ?? '').includes(q)),
+			] : [];
+			const mostrar = new Set<HTMLButtonElement>();
+			for (const b of ordem) if (mostrar.size < MAX) mostrar.add(b);
+			itens.forEach((b) => (b.parentElement!.hidden = !mostrar.has(b)));
+			mostrar.forEach((b) => lista.insertBefore(b.parentElement!, nada));
+			nada.hidden = !q || mostrar.size > 0;
+			lista.hidden = !q;
+		};
+		const abrir = (b: HTMLButtonElement) => {
+			document.dispatchEvent(new CustomEvent('mapa:abrir', { detail: b.dataset.abrir }));
+			campo.value = '';
+			filtrar();
+		};
+		campo.addEventListener('input', filtrar);
+		campo.addEventListener('keydown', (e) => {
+			if (e.key === 'Escape') {
+				campo.value = '';
+				filtrar();
+			}
+			if (e.key === 'Enter') {
+				const primeiro = lista.querySelector<HTMLButtonElement>('li:not([hidden]) button');
+				if (primeiro) abrir(primeiro);
+			}
+		});
+		itens.forEach((b) => b.addEventListener('click', () => abrir(b)));
+		/* clicar fora fecha a lista; voltar ao campo a reabre com o que já estava escrito */
+		document.addEventListener('click', (e) => {
+			if (!caixa.contains(e.target as Node)) lista.hidden = true;
+		});
+		campo.addEventListener('focus', filtrar);
+	});
+</script>
+
+<style>
+	.busca { position: relative; margin-top: 1.2rem; max-width: 34rem; }
+	.rot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+	input { box-sizing: border-box; width: 100%; padding: 0.55rem 0.8rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; font-size: 0.95rem; }
+	input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+	.res { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 0.3rem); margin: 0; padding: 0.3rem; list-style: none; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); box-shadow: 0 6px 18px rgb(0 0 0 / 0.08); }
+	.res button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; width: 100%; padding: 0.4rem 0.5rem; border-radius: 4px; }
+	.res button:hover, .res button:focus-visible { background: var(--line-soft); }
+	.n { grid-row: span 2; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; font-style: normal; font-family: var(--mono); font-size: 0.75rem; color: var(--ink); border: 1px solid var(--line); }
+	/* as cores dos níveis vêm do mapa (SkillsMap.astro, --n1 a --n5) */
+	.n.l1 { background: var(--n1); }
+	.n.l2 { background: var(--n2); }
+	.n.l3 { background: var(--n3); }
+	.n.l4 { background: var(--n4); color: var(--accent-ink); }
+	.n.l5 { background: var(--n5); color: var(--accent-ink); }
+	.nm { font-weight: 600; color: var(--ink); }
+	.onde { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); }
+	.nada { padding: 0.4rem 0.5rem; font-size: 0.9rem; color: var(--muted); }
+</style>

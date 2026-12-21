@@ -1,0 +1,203 @@
+---
+/*
+ * O cartão de uma habilidade no mapa (ADR 0004 de Batchuka.carreira), de cima para baixo:
+ * a Habilidade (nome, nível, link da Lightcast), a Nota dela, as Experiências (a habilidade em cada
+  * fase, com nível, datas e o texto dela) e as Evidências (links, fotos, vídeos), que são de uma
+ * experiência cada: aparecem juntas, com a fase de onde vêm. Com `editar` (só no `npm run dev`), cada parte ganha os controles da edição local, que
+ * o script de Edicao.astro envia ao banco.
+ */
+import type { Dados, Habilidade } from '../../lib/mapa';
+import { evidencias, periodo } from '../../lib/mapa';
+import Evidencia from './Evidencia.astro';
+import FormEvidencia from './FormEvidencia.astro';
+import Nota from './Nota.astro';
+
+interface Props {
+	h: Habilidade;
+	dados: Dados;
+	lang: 'pt' | 'en';
+	editar: boolean;
+}
+
+const { h, dados, lang, editar } = Astro.props;
+const t = {
+	pt: {
+		nota: 'Nota', exps: 'Experiências', evids: 'Evidências', prov: 'a confirmar', none: 'Sem descrição ainda.',
+		tocar: 'Ver o vídeo', noMapa: 'aparece no mapa', salvar: 'Salvar', nivel: 'Nível', descExp: 'O que fez com a habilidade nesta fase (Markdown)',
+					apagar: 'apagar', editarEv: 'editar', nova: 'Nova evidência', semEvid: 'Nenhuma evidência ainda.',
+			semExp: 'Sem experiência, sem evidência: a evidência é de uma experiência.',
+		ctx: { profissional: 'profissional', academico: 'acadêmico', pessoal: 'projeto pessoal', nao_classificado: '—' },
+	},
+	en: {
+		nota: 'Note', exps: 'Experience', evids: 'Evidence', prov: 'to confirm', none: 'No description yet.',
+		tocar: 'Watch', noMapa: 'shown on the map', salvar: 'Save', nivel: 'Level', descExp: 'What was done with the skill in this phase (Markdown)',
+					apagar: 'delete', editarEv: 'edit', nova: 'New evidence', semEvid: 'No evidence yet.',
+			semExp: 'No experience, no evidence: evidence belongs to an experience.',
+		ctx: { profissional: 'professional', academico: 'academic', pessoal: 'personal project', nao_classificado: '—' },
+	},
+}[lang];
+const nome = lang === 'pt' ? h.nome_pt : (h.nome_en ?? h.nome_pt);
+const provas = evidencias(h);
+---
+
+<div class:list={['card', { oculta: !h.mapa }]}>
+	<header>
+		<h5>{nome}</h5>
+		<p class="lvl">
+			{h.nivel} · {dados.escala[String(h.nivel)]}
+			{h.provisorio && <em> · {t.prov}</em>}
+			{h.link_lightcast && <a class="lc" href={h.link_lightcast} rel="noopener">Lightcast ↗</a>}
+		</p>
+		{
+			editar && (
+				<form class="ed toggle" data-op="habilidade">
+					<input type="hidden" name="skill_id" value={h.id} data-tipo="num" />
+					<label><input type="checkbox" name="mapa" data-tipo="bool" checked={h.mapa} /> {t.noMapa}</label>
+				</form>
+			)
+		}
+	</header>
+
+	{
+		(h.nota || editar) && (
+			<section>
+				<h6>{t.nota}</h6>
+				{h.nota && <Nota texto={h.nota} />}
+				{editar && (
+					<form class="ed" data-op="habilidade">
+						<input type="hidden" name="skill_id" value={h.id} data-tipo="num" />
+						<textarea name="nota" rows="4">{h.nota ?? ''}</textarea>
+						<button type="submit">{t.salvar}</button>
+					</form>
+				)}
+			</section>
+		)
+	}
+
+	<section>
+		<h6>{t.exps}</h6>
+		{
+			h.experiencias.length === 0 ? (
+				<p class="none">{t.none}</p>
+			) : (
+				<ul class="exps">
+					{h.experiencias.map((e) => (
+						<li>
+							<p class="onde">
+								<strong>{e.link || e.secao ? <a href={e.link ?? e.secao}>{e.fase}</a> : e.fase}</strong>
+								<span class="ctx">
+									{t.ctx[e.contexto as keyof typeof t.ctx]} · {e.nivel}
+									{!e.confirmada && <em> · {t.prov}</em>}
+								</span>
+								{e.inicio && <span class="quando">{periodo(e.inicio, e.fim, lang)}</span>}
+							</p>
+							<Nota texto={e.descricao} />
+							{editar && (
+								<div class="ed-exp">
+									<form class="ed niveis" data-op="experiencia">
+										<input type="hidden" name="id" value={e.id} data-tipo="num" />
+										<span>{t.nivel}</span>
+										{[0, 1, 2, 3, 4, 5].map((n) => (
+											<button type="submit" name="nivel" value={n} data-tipo="num" class:list={[`l${n}`, { on: n === e.nivel && e.confirmada }]}>
+												{n}
+											</button>
+										))}
+									</form>
+									<form class="ed" data-op="experiencia">
+										<input type="hidden" name="id" value={e.id} data-tipo="num" />
+										<textarea name="descricao" rows="3" required placeholder={t.descExp}>{e.descricao}</textarea>
+										<button type="submit">{t.salvar}</button>
+									</form>
+								</div>
+							)}
+						</li>
+					))}
+				</ul>
+			)
+		}
+	</section>
+
+	{
+		(provas.length > 0 || editar) && (
+			<section>
+				<h6>{t.evids}</h6>
+				{provas.length === 0 && <p class="none">{t.semEvid}</p>}
+				<div class="provas">
+					{provas.map((ev) => (
+						<div class="prova">
+							<Evidencia ev={ev} tocar={t.tocar} lang={lang} fase={ev.fase} />
+							{editar && (
+								<details class="ed-ev">
+									<summary>{t.editarEv}</summary>
+									<FormEvidencia experiencias={h.experiencias} lang={lang} ev={ev} />
+									<form class="ed mini" data-op="evidencia_apagar" data-confirmar>
+										<input type="hidden" name="id" value={ev.id} data-tipo="num" />
+										<button type="submit">{t.apagar}</button>
+									</form>
+								</details>
+							)}
+						</div>
+					))}
+				</div>
+				{editar && (
+					<div class="ed-evid">
+						{h.experiencias.length === 0 ? (
+							<p class="none">{t.semExp}</p>
+						) : (
+							<details>
+								<summary>{t.nova}</summary>
+								<FormEvidencia experiencias={h.experiencias} lang={lang} />
+							</details>
+						)}
+					</div>
+				)}
+			</section>
+		)
+	}
+</div>
+
+<style>
+	.card { display: grid; gap: 1rem; }
+	.card.oculta { opacity: 0.6; }
+	header { display: grid; gap: 0.15rem; }
+	h5 { font-family: var(--serif); font-size: 1.25rem; font-weight: 500; margin: 0; }
+	h6 { margin: 0 0 0.45rem; font-family: var(--mono); font-size: 0.68rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+	section { border-top: 1px solid var(--line-soft); padding-top: 0.75rem; }
+	.lvl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; font-family: var(--mono); font-size: 0.72rem; color: var(--accent); margin: 0; }
+	.lvl em { color: #8a5a00; font-style: normal; }
+	.lc { color: var(--accent); }
+	.exps { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.9rem; }
+	.exps li { display: grid; gap: 0.2rem; }
+	.onde { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.7rem; margin: 0; }
+	.onde strong { font-weight: 600; }
+	.onde a { color: var(--ink); }
+	.ctx, .quando { font-family: var(--mono); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+	.ctx em { color: #8a5a00; font-style: normal; }
+	.none { margin: 0; color: var(--muted); }
+	/*
+	 * Fotos têm largura fixa e ficam lado a lado, como na galeria; link, repositório e vídeo se esticam
+	 * no que sobra. Uma evidência com espaço se deita (imagem à esquerda, texto ao lado; Evidencia.astro).
+	 */
+	.provas { display: flex; flex-wrap: wrap; gap: 1.1rem 1.6rem; align-items: flex-start; }
+	.prova { flex: 1 1 22rem; min-width: 0; display: grid; gap: 0.3rem; container-type: inline-size; }
+	.prova:has(:global(.foto)) { flex: 0 1 18rem; }
+
+	/* Os controles da edição local (só no npm run dev). */
+	.ed { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.4rem; font-family: var(--sans); font-size: 0.85rem; }
+	.ed textarea { width: 100%; font: inherit; font-family: var(--mono); font-size: 0.8rem; padding: 0.4rem; border: 1px dashed var(--accent); border-radius: 5px; background: var(--bg); }
+	.ed button, .ed select, .ed input:not([type='checkbox']) { font: inherit; padding: 0.2rem 0.55rem; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); }
+	.ed button { cursor: pointer; border-color: var(--accent); }
+	.ed.toggle label { display: inline-flex; gap: 0.35rem; align-items: center; font-family: var(--mono); font-size: 0.72rem; color: var(--accent); }
+	.niveis span { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+	.niveis button { width: 1.9rem; padding: 0.15rem 0; text-align: center; }
+	.niveis button.on { outline: 2px solid var(--ink); outline-offset: 1px; font-weight: 700; }
+	.niveis .l1 { background: #ead9a0; }
+	.niveis .l2 { background: #bfd29b; }
+	.niveis .l3 { background: #8fb98f; }
+	.niveis .l4 { background: #4f8a6c; color: var(--accent-ink); }
+	.niveis .l5 { background: var(--accent); color: var(--accent-ink); }
+	.mini button { font-size: 0.75rem; padding: 0.1rem 0.45rem; border-color: var(--line); color: var(--muted); }
+	.ed-evid { display: grid; gap: 0.5rem; margin-top: 0.6rem; }
+	.ed-evid summary, .ed-ev summary { cursor: pointer; font-size: 0.85rem; color: var(--accent); }
+	.ed-ev { width: 100%; }
+</style>

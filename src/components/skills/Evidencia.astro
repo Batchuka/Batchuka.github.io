@@ -1,0 +1,108 @@
+---
+/*
+ * Uma evidência do mapa de habilidades: só o endereço, nada guardado no site (ADR 0004 de
+ * Batchuka.carreira). Vídeo do YouTube aparece embutido (a capa primeiro; o player, do
+  * youtube-nocookie, só carrega no clique); imagem aparece como imagem; link e repositório viram um
+ * cartão com o endereço; repositório do GitHub ganha a capa que o próprio GitHub gera para ele
+ * (opengraph.githubassets.com, sem buscar nada no build). Imagem do próprio site (url "/photos/...") sai pela galeria, com o recorte
+ * e a seta descritos na coleção onde a foto já está (../../lib/fotos.ts).
+ */
+import Gallery from '../Gallery.astro';
+import { fotoDoSite } from '../../lib/fotos';
+import { inline } from '../../utils/inline';
+import { idYoutube, type Evidencia } from '../../lib/mapa';
+
+interface Props {
+	ev: Evidencia;
+	tocar: string;
+	lang: string;
+	/* a fase da experiência de onde a evidência vem */
+	fase?: string;
+}
+
+const { ev, tocar, lang, fase } = Astro.props;
+const yt = ev.tipo === 'video' ? idYoutube(ev.url) : null;
+const doSite = ev.url.startsWith('/');
+const foto = ev.tipo === 'imagem' && doSite ? await fotoDoSite(ev.url, lang) : undefined;
+const gh = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/?$/.exec(ev.url);
+const capaGithub = gh ? `https://opengraph.githubassets.com/1/${gh[1]}` : null;
+const host = (() => {
+	if (doSite) return '';
+	try {
+		return new URL(ev.url).host.replace(/^www\./, '');
+	} catch {
+		return ev.url;
+	}
+})();
+const icone = { link: '↗', imagem: '▣', video: '▶', repositorio: '⧉' }[ev.tipo];
+---
+
+<figure class="ev">
+	{
+		yt ? (
+			<a class="yt" href={ev.url} data-yt-mapa={yt} data-title={ev.titulo}>
+				<img src={`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`} alt="" loading="lazy" decoding="async" />
+				<span class="play">▶ {tocar}</span>
+			</a>
+		) : foto ? (
+			<div class="foto">
+				<Gallery photos={[{ ...foto, caption: undefined }]} />
+			</div>
+		) : capaGithub ? (
+			<a class="img capa" href={ev.url} rel="noopener">
+				<img src={capaGithub} alt="" loading="lazy" decoding="async" width="1200" height="600" />
+			</a>
+		) : ev.tipo === 'imagem' ? (
+			<a class="img" href={ev.url} rel="noopener">
+				<img src={ev.url} alt={ev.titulo} loading="lazy" decoding="async" />
+			</a>
+		) : null
+	}
+	<figcaption>
+		<a href={ev.url} rel="noopener"><span class="ic" aria-hidden="true">{icone}</span> {ev.titulo}</a>
+		{(fase || host || ev.data) && <span class="meta">{[fase, host, ev.data].filter(Boolean).join(' · ')}</span>}
+		{ev.nota && <span class="nt" set:html={inline(ev.nota)} />}
+	</figcaption>
+</figure>
+
+<style>
+	.ev { margin: 0; display: grid; gap: 0.35rem; }
+	/* Com espaço (a evidência sozinha na linha), deitada: a imagem à esquerda, o texto ao lado. */
+	@container (min-width: 44rem) {
+		.ev { grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); column-gap: 1.4rem; align-items: start; }
+		.ev:has(.foto) { grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); }
+		figcaption { padding-top: 0.2rem; }
+		figcaption:only-child { grid-column: 1 / -1; }
+	}
+	.yt, .img { position: relative; display: block; max-width: 28rem; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+	.yt img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+	.img img { display: block; width: 100%; height: auto; }
+	.foto { max-width: 18rem; }
+	.foto :global(.gallery) { margin-top: 0; }
+	.play { position: absolute; left: 0.6rem; bottom: 0.6rem; padding: 0.35rem 0.7rem; border-radius: 4px; background: var(--ink); color: var(--accent-ink); font-family: var(--mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; }
+	.yt:hover .play { background: var(--accent); }
+	.ev :global(iframe.yt-frame) { display: block; width: 100%; max-width: 28rem; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: 6px; }
+	figcaption { display: grid; gap: 0.1rem; }
+	figcaption a { color: var(--ink); font-weight: 600; text-decoration-color: var(--line); }
+	.ic { color: var(--accent); }
+	.meta { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); }
+	.nt { font-size: 0.9rem; color: var(--ink-soft); }
+	.nt :global(a) { color: var(--accent); }
+</style>
+
+<script>
+	/* Troca a capa pelo player no clique; Ctrl/Cmd+clique continua abrindo o YouTube. */
+	document.querySelectorAll<HTMLAnchorElement>('a[data-yt-mapa]').forEach((a) => {
+		a.addEventListener('click', (e) => {
+			if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+			e.preventDefault();
+			const f = document.createElement('iframe');
+			f.src = `https://www.youtube-nocookie.com/embed/${a.dataset.ytMapa}?autoplay=1&rel=0`;
+			f.title = a.dataset.title ?? '';
+			f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+			f.allowFullscreen = true;
+			f.className = 'yt-frame';
+			a.replaceWith(f);
+		});
+	});
+</script>

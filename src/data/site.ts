@@ -8,7 +8,7 @@ export const site = {
 	fullName: 'Matheus Corteletti Delfino',
 	initial: 'M',
 	/* Mês e ano de nascimento ('AAAA-MM'): a idade na Apresentação é calculada a cada build. Vazio = sem idade. */
-	birth: '',
+	birth: '1997-11',
 	role: {
 		pt: 'Engenheiro de Controle e Automação',
 		en: 'Control and Automation Engineer',

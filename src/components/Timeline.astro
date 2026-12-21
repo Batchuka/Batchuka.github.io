@@ -17,8 +17,8 @@ const lang = getLangFromUrl(Astro.url);
 const t = {
 	pt: {
 		eyebrow: 'Trajetória',
-		title: 'Do técnico ao laboratório, ano a ano.',
-		lead: 'Em cima do eixo, a formação; embaixo, o trabalho e os projetos. Os blocos longos são o que eu fazia em cada período, e as barras menores, os feitos. Os losangos no eixo marcam o primeiro contato com uma habilidade. Clique em qualquer um para ver a história.',
+		lead: 'Cada bloco é uma fase: a formação em cima, o trabalho e os projetos embaixo. Dentro dele, as habilidades em que fui mais fundo naquela fase. Clique num bloco para ver os papéis, os feitos e todas as habilidades.',
+		leadMarcos: 'Os losangos no eixo marcam o primeiro contato com uma habilidade.',
 		formacao: 'Formação e pesquisa',
 		profissional: 'Profissional e projetos',
 		habilidade: 'Ver uma habilidade',
@@ -31,13 +31,13 @@ const t = {
 		marco: 'Primeiro contato',
 		porque: 'Por quê',
 		semMotivo: 'Motivo ainda não contado.',
-		feitosDe: 'Feitos', habsDe: 'Habilidades', nivel: 'nível', atual: 'atual',
-		dica: 'Clique num bloco, numa barra ou num losango.',
+		feitosDe: 'Feitos', habsDe: 'Habilidades', papeisDe: 'Papéis', nivel: 'nível', atual: 'atual',
+		dica: 'Clique num bloco para ver a história.',
 	},
 	en: {
 		eyebrow: 'Timeline',
-		title: 'From technician to the lab, year by year.',
-		lead: 'Above the axis, education; below, work and projects. Long blocks are what I was doing in each period, and the shorter bars are achievements. Diamonds on the axis mark the first contact with a skill. Click any of them to read the story.',
+		lead: 'Each block is a phase: education on top, work and projects below. Inside it, the skills I went deepest into in that phase. Click a block to see the roles, the achievements and every skill.',
+		leadMarcos: 'Diamonds on the axis mark the first contact with a skill.',
 		formacao: 'Education and research',
 		profissional: 'Work and projects',
 		habilidade: 'Show a skill',
@@ -50,8 +50,8 @@ const t = {
 		marco: 'First contact',
 		porque: 'Why',
 		semMotivo: 'Reason not told yet.',
-		feitosDe: 'Achievements', habsDe: 'Skills', nivel: 'level', atual: 'now',
-		dica: 'Click a block, a bar or a diamond.',
+		feitosDe: 'Achievements', habsDe: 'Skills', papeisDe: 'Roles', nivel: 'level', atual: 'now',
+		dica: 'Click a block to read the story.',
 	},
 }[lang];
 
@@ -67,6 +67,8 @@ const ano1 = Math.max(+ger.slice(0, 4), ...anos);
 const total = (ano1 - ano0 + 1) * 12;
 const pos = (a: number, b: number) => `left:${(((a - ano0 * 12) / total) * 100).toFixed(3)}%;width:${(((b - a + 1) / total) * 100).toFixed(3)}%`;
 const listaAnos = Array.from({ length: ano1 - ano0 + 1 }, (_, i) => ano0 + i);
+/* Lugar de uma barra na grade dos trilhos: uma coluna por mês e uma linha por faixa; a linha cresce com o texto. */
+const celula = (a: number, b: number, linha: number) => `grid-column:${a - ano0 * 12 + 1} / span ${b - a + 1};grid-row:${linha + 1}`;
 
 const nomeMes = (v: string | null) => {
 	if (!v) return t.atual;
@@ -81,8 +83,12 @@ const nomeHab = (id: number) => (lang === 'pt' ? hab(id).nome_pt : hab(id).nome_
 const titulo = (f: any) => (lang === 'en' && f.titulo_en ? f.titulo_en : f.titulo_pt);
 const relato = (f: any) => (lang === 'en' && f.relato_en ? f.relato_en : f.relato_pt);
 const expDe = new Map<number, any>(dados.experiencias.map((e: any) => [e.id, e]));
-const trilhoDe = (expId: number) => expDe.get(expId)?.trilho ?? 'profissional';
-const filhos = new Set(dados.experiencias.filter((e: any) => e.pai).map((e: any) => e.pai));
+/*
+ * Uma experiência e os papéis dentro dela (em qualquer profundidade): o bloco principal resume a família toda. Os
+ * anexos (experiencia.anexo, como as ICs da Engenharia) têm bloco próprio, colado embaixo do pai, e ficam de fora.
+ */
+const familia = (id: number): number[] => [id, ...dados.experiencias.filter((e: any) => e.pai === id && !e.anexo).flatMap((e: any) => familia(e.id))];
+const papeisDe = (id: number) => dados.experiencias.filter((e: any) => e.pai === id && !e.anexo);
 
 /* Empacota barras em linhas sem sobreposição (a primeira linha livre). */
 function empacotar<T extends { a: number; b: number }>(itens: T[]) {
@@ -99,26 +105,64 @@ function empacotar<T extends { a: number; b: number }>(itens: T[]) {
 
 /* Habilidades de um feito e de uma experiência (pelas evidências), para o detalhe e para o filtro. */
 const habsDoFeito = (id: number) => dados.evidencias.filter((e: any) => e.feitos.includes(id));
-const habsDaExp = (id: number) => dados.evidencias.filter((e: any) => e.experiencia === id);
+const habsDaExp = (id: number) => {
+	const ids = familia(id);
+	return dados.evidencias.filter((e: any) => ids.includes(e.experiencia));
+};
+/*
+ * As habilidades do bloco: as que ele marcou como destaque (evidencia.destaque no perfil.db); sem nenhuma marcada, as de
+ * maior nível, as confirmadas antes, uma vez cada.
+ */
+const MAX_TOPS = 5;
+function principais(id: number): number[] {
+	const escolhidas = [...new Set(habsDaExp(id).filter((e: any) => e.destaque).map((e: any) => e.habilidade as number))];
+	if (escolhidas.length) return escolhidas;
+	const melhor = new Map<number, any>();
+	for (const e of habsDaExp(id)) {
+		const m = melhor.get(e.habilidade);
+		if (!m || e.nivel > m.nivel || (e.nivel === m.nivel && e.confirmada && !m.confirmada)) melhor.set(e.habilidade, e);
+	}
+	return [...melhor.values()]
+		.sort((x, y) => y.nivel - x.nivel || Number(y.confirmada) - Number(x.confirmada) || nomeHab(x.habilidade).localeCompare(nomeHab(y.habilidade)))
+		.slice(0, MAX_TOPS)
+		.map((e) => e.habilidade);
+}
 
-type Barra = { id: string; a: number; b: number; rotulo: string; sub: string; classe: string; habs: number[]; confirmado: boolean };
+/* A instituição vai em cima do nome quando não o repete (Ifes e o curso; não "WM Trading" duas vezes). */
+const orgDe = (e: any) => {
+	const o = (e.organizacao ?? '').trim();
+	const [x, y] = [o.toLowerCase(), e.nome.toLowerCase()];
+	return o && !x.includes(y) && !y.includes(x) ? o : '';
+};
+
+type Barra = { id: string; a: number; b: number; rotulo: string; org: string; sub: string; classe: string; habs: number[]; tops: number[]; confirmado: boolean };
+function barra(e: any, classe: string): Barra {
+	const [a, b] = intervalo(e.inicio, e.fim);
+	return { id: `e${e.id}`, a, b, rotulo: e.nome, org: orgDe(e), sub: periodo(e), classe, habs: habsDaExp(e.id).map((x: any) => x.habilidade), tops: principais(e.id), confirmado: true };
+}
+/*
+ * Os blocos principais e, colados embaixo de cada um, os anexos dele. Um bloco com anexos ocupa várias faixas seguidas
+ * (a dele e as dos anexos), e o empacotamento procura a primeira posição em que todas estão livres.
+ */
 function trilho(nome: 'formacao' | 'profissional') {
-	const blocos: Barra[] = dados.experiencias
-		.filter((e: any) => e.inicio && e.trilho === nome)
-		.map((e: any) => {
-			const [a, b] = intervalo(e.inicio, e.fim);
-			const pai = e.pai ? expDe.get(e.pai) : null;
-			return { id: `e${e.id}`, a, b, rotulo: e.nome, sub: periodo(e), classe: filhos.has(e.id) ? 'org' : e.tipo === 'projeto' ? 'lab' : pai ? 'papel' : 'bloco', habs: habsDaExp(e.id).map((x: any) => x.habilidade), confirmado: true };
-		});
-	const feitos: Barra[] = dados.feitos
-		.filter((f: any) => f.inicio && trilhoDe(f.experiencia) === nome)
-		.map((f: any) => {
-			const [a, b] = intervalo(f.inicio, f.fim);
-			return { id: `f${f.id}`, a, b, rotulo: titulo(f), sub: periodo(f), classe: 'feito', habs: habsDoFeito(f.id).map((x: any) => x.habilidade), confirmado: f.confirmado };
-		});
-	const b = empacotar(blocos);
-	const f = empacotar(feitos).map((x) => ({ ...x, linha: x.linha + Math.max(-1, ...b.map((y) => y.linha)) + 1 }));
-	return { barras: [...b, ...f], linhas: Math.max(0, ...[...b, ...f].map((x) => x.linha + 1)) };
+	const grupos = dados.experiencias
+		.filter((e: any) => e.inicio && !e.pai && e.trilho === nome)
+		.map((e: any) => ({
+			bloco: barra(e, e.tipo === 'projeto' ? 'lab' : 'bloco'),
+			anexos: empacotar(dados.experiencias.filter((x: any) => x.pai === e.id && x.anexo && x.inicio).map((x: any) => barra(x, 'anexo'))),
+		}))
+		.sort((x: any, y: any) => x.bloco.a - y.bloco.a || y.bloco.b - x.bloco.b);
+	const fins: number[] = [];
+	const barras: (Barra & { linha: number })[] = [];
+	for (const { bloco, anexos } of grupos) {
+		const altura = 1 + Math.max(0, ...anexos.map((x) => x.linha + 1));
+		const fim = Math.max(bloco.b, ...anexos.map((x) => x.b));
+		let r = 0;
+		while (Array.from({ length: altura }, (_, k) => fins[r + k] ?? -Infinity).some((f) => f >= bloco.a)) r++;
+		for (let k = 0; k < altura; k++) fins[r + k] = fim;
+		barras.push({ ...bloco, linha: r }, ...anexos.map((x) => ({ ...x, linha: r + 1 + x.linha })));
+	}
+	return { barras };
 }
 const trilhos = { formacao: trilho('formacao'), profissional: trilho('profissional') };
 
@@ -137,15 +181,15 @@ const comUso = [...new Set(usos.map((u: any) => u.habilidade))]
 const detalhes = [
 	...dados.experiencias.map((e: any) => ({
 		id: `e${e.id}`, quando: e.inicio ? periodo(e) : t.semData, onde: e.pai ? expDe.get(e.pai)?.nome : e.organizacao, titulo: e.nome, texto: '', motivo: null as string | null,
-		feitos: dados.feitos.filter((f: any) => f.experiencia === e.id), habs: habsDaExp(e.id), confirmado: true,
+		papeis: papeisDe(e.id), feitos: dados.feitos.filter((f: any) => familia(e.id).includes(f.experiencia)), habs: habsDaExp(e.id), confirmado: true,
 	})),
 	...dados.feitos.map((f: any) => ({
 		id: `f${f.id}`, quando: f.inicio ? periodo(f) : t.semData, onde: expDe.get(f.experiencia)?.nome, titulo: titulo(f), texto: relato(f) ?? '', motivo: null as string | null,
-		feitos: [], habs: habsDoFeito(f.id), confirmado: f.confirmado,
+		papeis: [], feitos: [], habs: habsDoFeito(f.id), confirmado: f.confirmado,
 	})),
 	...marcos.map((m: any) => ({
 		id: `m${m.habilidade}`, quando: `${t.marco} · ${nomeMes(m.data)}`, onde: expDe.get(m.experiencia)?.nome, titulo: nomeHab(m.habilidade), texto: '', motivo: m.motivo ?? t.semMotivo,
-		feitos: [], habs: [], confirmado: true,
+		papeis: [], feitos: [], habs: [], confirmado: true,
 	})),
 ];
 
@@ -161,7 +205,7 @@ const nSem = semExps.length + semFeitos.length + [...semEvid.values()].reduce((n
 ---
 
 <section class="section" id="timeline" data-periodos={t.periodos}>
-	<SectionHead section="timeline" eyebrow={t.eyebrow} lead={`${t.title} ${t.lead}`} />
+	<SectionHead section="timeline" eyebrow={t.eyebrow} lead={marcos.length ? `${t.lead} ${t.leadMarcos}` : t.lead} />
 
 	<div class="filtro">
 		<label for="tl-skill">{t.habilidade}</label>
@@ -173,37 +217,41 @@ const nSem = semExps.length + semFeitos.length + [...semEvid.values()].reduce((n
 	</div>
 
 	<div class="rolagem">
-		<div class="quadro" style={`--anos:${listaAnos.length}`}>
+		<div class="quadro" style={`--anos:${listaAnos.length};--meses:${total}`}>
+			<div class="eixo">
+				{listaAnos.map((a) => <span>{a}</span>)}
+				{marcos.map((m: any) => (
+					<button type="button" class="marco" style={`left:${m.x}%`} data-abre={`m${m.habilidade}`} data-habs={String(m.habilidade)} title={`${nomeHab(m.habilidade)} · ${nomeMes(m.data)}`} aria-label={`${t.marco}: ${nomeHab(m.habilidade)}, ${nomeMes(m.data)}`} />
+				))}
+			</div>
 			{(['formacao', 'profissional'] as const).map((nome) => (
-				<div class:list={['trilho', nome]} style={`--linhas:${trilhos[nome].linhas}`}>
+				<div class:list={['trilho', nome]}>
 					<p class="rotulo-trilho">{nome === 'formacao' ? t.formacao : t.profissional}</p>
 					<div class="barras">
 						{trilhos[nome].barras.map((b) => {
-							const ini = b.a;
-							const fim = b.b;
 							return (
 								<button
 									type="button"
 									class:list={['barra', b.classe, { provisorio: !b.confirmado }]}
-									style={`${pos(ini, fim)};--linha:${b.linha}`}
+									style={celula(b.a, b.b, b.linha)}
 									data-abre={b.id}
 									data-habs={b.habs.join(' ')}
-									title={`${b.rotulo} · ${b.sub}`}
+									title={`${b.org ? `${b.org} · ` : ''}${b.rotulo} · ${b.sub}`}
 								>
 									<span class="quando">{b.sub}</span>
-									<span class="nome">{b.rotulo}</span>
+									{b.org ? (
+										<>
+											<span class="nome">{b.org}</span>
+											<span class="curso">{b.rotulo}</span>
+										</>
+									) : (
+										<span class="nome">{b.rotulo}</span>
+									)}
+									{b.tops.length > 0 && <span class="tops">{b.tops.map((h) => <span>{nomeHab(h)}</span>)}</span>}
 								</button>
 							);
 						})}
 					</div>
-					{nome === 'formacao' && (
-						<div class="eixo">
-							{listaAnos.map((a) => <span>{a}</span>)}
-							{marcos.map((m: any) => (
-								<button type="button" class="marco" style={`left:${m.x}%`} data-abre={`m${m.habilidade}`} data-habs={String(m.habilidade)} title={`${nomeHab(m.habilidade)} · ${nomeMes(m.data)}`} aria-label={`${t.marco}: ${nomeHab(m.habilidade)}, ${nomeMes(m.data)}`} />
-							))}
-						</div>
-					)}
 				</div>
 			))}
 			<div class="usos" hidden data-usos>
@@ -224,6 +272,12 @@ const nSem = semExps.length + semFeitos.length + [...semEvid.values()].reduce((n
 				<h3>{d.titulo}</h3>
 				{d.motivo && <p class="texto"><strong>{t.porque}:</strong> {d.motivo}</p>}
 				{d.texto && <p class="texto">{d.texto}</p>}
+				{d.papeis.length > 0 && (
+					<>
+						<p class="sub">{t.papeisDe}</p>
+						<ul class="feitos">{d.papeis.map((e: any) => <li><button type="button" data-abre={`e${e.id}`}>{e.nome}{e.inicio && <span class="per"> · {periodo(e)}</span>}</button></li>)}</ul>
+					</>
+				)}
 				{d.feitos.length > 0 && (
 					<>
 						<p class="sub">{t.feitosDe}</p>
@@ -279,6 +333,9 @@ const nSem = semExps.length + semFeitos.length + [...semEvid.values()].reduce((n
 	const sec = document.getElementById('timeline');
 	if (sec) {
 		const detalhe = sec.querySelector<HTMLElement>('[data-detalhe]')!;
+		/* O quadro é mais largo que a tela: abre no fim, onde está o mais recente. */
+		const rolagem = sec.querySelector<HTMLElement>('.rolagem')!;
+		rolagem.scrollLeft = rolagem.scrollWidth;
 		const abrir = (id: string) => {
 			detalhe.querySelectorAll<HTMLElement>('article').forEach((a) => (a.hidden = a.dataset.id !== id));
 			detalhe.querySelector<HTMLElement>('[data-vazio]')!.hidden = true;
@@ -316,30 +373,31 @@ const nSem = semExps.length + semFeitos.length + [...semEvid.values()].reduce((n
 	.filtro select { font: inherit; min-height: 2.5rem; padding: 0.3rem 0.6rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
 	.nota { color: var(--ink-soft); }
 
-	.rolagem { overflow-x: auto; padding-bottom: 0.5rem; }
+	/* Cada ano tem largura fixa (--ano): o quadro passa da tela e rola na horizontal, abrindo no ano mais recente. */
+	.rolagem { --ano: 20rem; overflow-x: auto; padding-bottom: 0.5rem; }
 	.quadro {
-		min-width: 1000px;
+		width: calc(var(--anos) * var(--ano));
+		min-width: 100%;
 		border: 1px solid var(--line);
 		border-radius: 10px;
-		background-image: linear-gradient(90deg, #ecebe4 50%, var(--bg) 50%);
+		background-color: var(--bg);
+		background-image: linear-gradient(90deg, #f2f1ec 50%, transparent 50%);
 		background-size: calc(200% / var(--anos)) 100%;
 	}
 	.trilho { position: relative; padding: 0.75rem 0 1rem; }
-	.rotulo-trilho { padding: 0 0.9rem 0.5rem; font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
+	.rotulo-trilho { position: sticky; left: 0; display: inline-block; padding: 0 0.9rem 0.5rem; font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
 	.formacao .rotulo-trilho { color: #8a6418; }
 	.profissional .rotulo-trilho { color: var(--accent); }
-	.barras { position: relative; height: calc(var(--linhas) * 4.25rem); }
+	.barras { display: grid; grid-template-columns: repeat(var(--meses), minmax(0, 1fr)); row-gap: 0.5rem; }
 	.barra {
-		position: absolute;
-		top: calc(var(--linha) * 4.25rem);
-		min-width: 1.25rem;
-		height: 3.75rem;
+		min-width: 0;
+		margin-right: 3px;
 		box-sizing: border-box;
+		box-shadow: 0 1px 3px rgba(29, 29, 26, 0.08);
 		display: flex;
 		flex-direction: column;
 		gap: 0.1rem;
 		padding: 0.35rem 0.55rem;
-		overflow: hidden;
 		text-align: left;
 		font: inherit;
 		border-radius: 7px;
@@ -349,24 +407,31 @@ const nSem = semExps.length + semFeitos.length + [...semEvid.values()].reduce((n
 		cursor: pointer;
 	}
 	.formacao .barra { background: #f3e6c4; border-color: #c9b27a; }
-	.barra.org { height: 1.75rem; flex-direction: row; gap: 0.5rem; align-items: center; background: transparent; border-style: solid; border-width: 0 0 3px; border-radius: 0; }
+	/* Anexo: sai de baixo do bloco do pai, colado na borda dele, num tom mais claro. */
+	.barra.anexo, .formacao .barra.anexo { margin-top: -0.5rem; margin-left: 0.6rem; border-top-width: 0; border-radius: 0 0 7px 7px; box-shadow: none; background: #faf4e2; border-color: #dccb9c; }
+	.barra.org, .formacao .barra.org { box-shadow: none; flex-direction: row; gap: 0.5rem; align-items: center; background: transparent; border-style: solid; border-width: 0 0 3px; border-radius: 0; }
 	.barra.org .quando { display: none; }
 	.barra.lab { background: var(--card); border-color: var(--card); color: var(--accent-ink); }
 	.barra.lab .quando { color: #b9cfc4; }
-	.barra.feito { height: 3.25rem; background: var(--surface); border-width: 1px; }
+	.barra.feito { background: var(--surface); border-width: 1px; }
 	.barra.provisorio { border-style: dashed; }
 	.barra.aberta { outline: 3px solid #c2410c; outline-offset: 1px; }
-	.quando { font-family: var(--mono); font-size: 0.7rem; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-	.nome { font-size: 0.92rem; font-weight: 600; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-	.barra.feito .nome { -webkit-line-clamp: 1; }
+	.quando { font-family: var(--mono); font-size: 0.7rem; color: var(--accent); }
+	.nome { font-size: 0.92rem; font-weight: 600; line-height: 1.2; }
+	.curso { font-size: 0.88rem; line-height: 1.25; color: var(--ink-soft); }
+	/* O texto acompanha a rolagem: num bloco que começa antes da área visível, o nome fica na borda da tela. */
+	.tops { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.45rem; }
+	.tops span { padding: 0.05rem 0.5rem; border-radius: 999px; font-size: 0.75rem; line-height: 1.5; background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(29, 29, 26, 0.12); white-space: nowrap; }
+	.barra.lab .tops span { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.2); }
+	.per { color: var(--muted); font-size: 0.85em; }
+	.quando, .nome, .curso, .tops { position: sticky; left: 0.6rem; width: fit-content; max-width: 100%; }
 	.apagada { opacity: 0.22; }
 
 	.eixo {
 		position: relative;
 		display: grid;
 		grid-template-columns: repeat(var(--anos), minmax(0, 1fr));
-		margin-top: 1rem;
-		border-block: 2px solid var(--ink);
+		border-bottom: 2px solid var(--ink);
 		background: var(--surface);
 		font-family: var(--mono);
 		font-size: 0.95rem;

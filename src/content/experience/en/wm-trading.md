@@ -7,11 +7,11 @@ mark: WM
 role: RPA Intern → Technology Solutions Developer (mid-level)
 period: Jun 2021 — Jul 2026
 place: Vitória, Brazil · foreign trade
-summary: I was hired to build RPA and left as a mid-level developer, acting as tech lead of more than 10 critical projects. Along the way, I replaced emails and spreadsheets with systems, led a team of four developers and designed the architecture the startup [Simple Hubi](#simple-hubi) was born from.
+summary: I was hired to build RPA and left as a mid-level developer, acting as tech lead of more than 10 critical projects. Along the way, I replaced emails and spreadsheets with systems, led seven developers and designed the architecture the startup [Simple Hubi](#simple-hubi) was born from.
 tags:
   - 4,500+ h/year of manual work removed
   - up to 5,000 processes/day
-  - 4 developers led
+  - 7 developers led
   - Java · Python · AWS
 photos:
   - src: /photos/wm-palestra-ml-2021.webp
@@ -76,7 +76,7 @@ highlights:
   - label: 2023–2024 · Platform
     diagram: plataforma
     title: Event bus and route orchestrator
-    summary: "After the success with BYD, the company decided to take the solution to a digital import product for individual buyers. On just one of the marketplaces under consideration, that meant 5,000 processes a day, and the integrations and requests of every system would more than double. I started leading four developers and, in under three months, designed a small architecture, using only AWS services, that put the microservices, isolated until then, to run the whole process together. I took the model from industrial networks."
+    summary: "After the success with BYD, the company decided to take the solution to a digital import product for individual buyers. On just one of the marketplaces under consideration, that meant 5,000 processes a day, and the integrations and requests of every system would more than double. I started leading the squad and, in under three months, designed a small architecture, using only AWS services, that put the microservices, isolated until then, to run the whole process together. I took the model from industrial networks."
     bullets:
       - gain: "< 3 months"
         icon: clock

@@ -7,11 +7,11 @@ mark: WM
 role: Estagiário de RPA → Desenvolvedor de Soluções Tecnológicas Pleno
 period: jun. 2021 — jul. 2026
 place: Vitória, ES · comércio exterior
-summary: Fui contratado para fazer RPA e saí como desenvolvedor pleno, atuando como líder técnico de mais de 10 projetos críticos. No caminho, troquei e-mails e planilhas por sistemas, conduzi uma equipe de quatro desenvolvedores e desenhei a arquitetura de onde nasceu a startup [Simple Hubi](#simple-hubi).
+summary: Fui contratado para fazer RPA e saí como desenvolvedor pleno, atuando como líder técnico de mais de 10 projetos críticos. No caminho, troquei e-mails e planilhas por sistemas, liderei sete desenvolvedores e desenhei a arquitetura de onde nasceu a startup [Simple Hubi](#simple-hubi).
 tags:
   - 4.500+ h/ano de trabalho manual eliminadas
   - até 5.000 processos/dia
-  - 4 devs liderados
+  - 7 devs liderados
   - Java · Python · AWS
 photos:
   - src: /photos/wm-palestra-ml-2021.webp
@@ -76,7 +76,7 @@ highlights:
   - label: 2023–2024 · Plataforma
     diagram: plataforma
     title: Barramento de eventos e orquestrador de roteiros
-    summary: "Com o sucesso na BYD, a empresa decidiu levar a solução a um produto digital de importação para pessoa física. Só num dos marketplaces avaliados, seriam 5.000 processos por dia, e as integrações e requisições de cada sistema mais do que dobrariam. Passei a conduzir quatro desenvolvedores e, em menos de três meses, desenhei uma arquitetura pequena, só com serviços da AWS, que pôs os microsserviços, até então isolados, para conduzir juntos o processo inteiro. Fui buscar o modelo nas redes industriais."
+    summary: "Com o sucesso na BYD, a empresa decidiu levar a solução a um produto digital de importação para pessoa física. Só num dos marketplaces avaliados, seriam 5.000 processos por dia, e as integrações e requisições de cada sistema mais do que dobrariam. Passei a liderar a squad e, em menos de três meses, desenhei uma arquitetura pequena, só com serviços da AWS, que pôs os microsserviços, até então isolados, para conduzir juntos o processo inteiro. Fui buscar o modelo nas redes industriais."
     bullets:
       - gain: "< 3 meses"
         icon: clock

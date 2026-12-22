@@ -1,6 +1,7 @@
 ---
 /*
- * Seção do perfil de personalidade: três testes (PI, 16Personalities, Big Five), um por subaba.
+ * Seção do perfil de personalidade: o resumo e um teste por subaba (PI, 16Personalities, Big Five,
+ * Mindsight, Gupy).
  * Até 2026-12-20 era uma aba presa à borda direita; agora é uma seção da página. Gráficos
  * desenhados à mão a partir de src/data/profile.ts.
  */
@@ -11,9 +12,12 @@ import SectionHead from './SectionHead.astro';
 const lang = getLangFromUrl(Astro.url);
 const p = profile[lang];
 const tests = [
+	{ id: 'rs', short: p.rs.short },
 	{ id: 'pi', short: p.pi.short },
 	{ id: 'p16', short: p.p16.short },
 	{ id: 'b5', short: p.b5.short },
+	{ id: 'ms', short: p.ms.short },
+	{ id: 'gp', short: p.gp.short },
 ];
 
 /* PI: trilha de -3σ a +3σ, 40 unidades por desvio, centro em x = 220. */
@@ -24,6 +28,18 @@ const line = p.pi.factors.map((f, i) => `${i ? 'L' : 'M'} ${cx(f.score)} ${rowY(
 
 /* 16Personalities: posição do marcador, em %, a partir do polo da esquerda. */
 const pos = (s: { value: number; side: string }) => (s.side === 'left' ? 100 - s.value : s.value);
+
+/* Resumo: nome curto de cada teste, para as evidências e a legenda. */
+const testName = {
+	pi: p.pi.short,
+	p16: p.p16.short,
+	b5: p.b5.short,
+	ms: p.ms.short,
+	gp: p.gp.short,
+};
+
+/* Mindsight: construtos do maior para o menor, pontuação arredondada para mostrar. */
+const constructs = [...p.ms.constructs].sort((a, b) => b[1] - a[1]);
 ---
 
 <section class="section profile" id="profile" data-profile>
@@ -48,83 +64,163 @@ const pos = (s: { value: number; side: string }) => (s.side === 'left' ? 100 - s
 			}
 		</div>
 
+		{/* Resumo: o que os testes dizem juntos; cada evidência abre o teste de onde vem. */}
+		<section class="test" id="test-rs" role="tabpanel" aria-labelledby="test-tab-rs">
+			<p class="test-head">
+				<strong>{p.rs.name}</strong>
+			</p>
+			<p class="about">{p.rs.about}</p>
+
+			<div class="cols">
+				<div class="col-main">
+					<p class="result">
+						<span class="result-label">{p.rs.result.label}</span>
+						<strong>{p.rs.result.name}</strong>
+						<span class="result-text">{p.rs.result.text}</span>
+					</p>
+
+					<div class="list">
+						<p class="eyebrow">{p.rs.themesTitle}</p>
+						<ul class="themes">
+							{
+								p.rs.themes.map((t) => (
+									<li>
+										<strong>{t.name}</strong>
+										<p class="i-text">{t.text}</p>
+										<p class="chips">
+											{t.evidence.map((e) => (
+												<a class="chip" href={`#profile-${e.test}`}>
+													<span>{testName[e.test]}</span> {e.label}
+												</a>
+											))}
+										</p>
+									</li>
+								))
+							}
+						</ul>
+					</div>
+				</div>
+
+				<div class="col-side">
+					<div class="list">
+						<p class="eyebrow">{p.rs.splitsTitle}</p>
+						<ul class="themes">
+							{
+								p.rs.splits.map((t) => (
+									<li>
+										<strong>{t.name}</strong>
+										<p class="i-text">{t.text}</p>
+										<p class="chips">
+											{t.evidence.map((e) => (
+												<a class="chip" href={`#profile-${e.test}`}>
+													<span>{testName[e.test]}</span> {e.label}
+												</a>
+											))}
+										</p>
+									</li>
+								))
+							}
+						</ul>
+					</div>
+					<div class="list">
+						<p class="eyebrow">{p.rs.testsTitle}</p>
+						<ul class="legend">
+							{
+								p.rs.tests.map((t) => (
+									<li>
+										<a class="text-link" href={`#profile-${t.test}`}>{testName[t.test]}</a>: {t.text}
+									</li>
+								))
+							}
+						</ul>
+					</div>
+				</div>
+			</div>
+		</section>
+
 		{/* Predictive Index */}
-		<section class="test" id="test-pi" role="tabpanel" aria-labelledby="test-tab-pi">
+		<section class="test" id="test-pi" role="tabpanel" aria-labelledby="test-tab-pi" hidden>
 			<p class="test-head">
 				<strong>{p.pi.name}</strong>
 				<a class="text-link soft" href={p.pi.href}>{p.site}</a>
 			</p>
 			<p class="about">{p.pi.about}</p>
 
-			<p class="result">
-				<span class="result-label">{p.pi.result.label}</span>
-				<strong>{p.pi.result.name}</strong>
-				<span class="result-text">{p.pi.result.text}</span>
-			</p>
+			<div class="cols">
+				<div class="col-main">
+					<p class="result">
+						<span class="result-label">{p.pi.result.label}</span>
+						<strong>{p.pi.result.name}</strong>
+						<span class="result-text">{p.pi.result.text}</span>
+					</p>
 
-			<svg class="chart" viewBox="0 0 440 196" role="img" aria-label={p.pi.chartLabel}>
-				{
-					sigmas.map((s) => (
-						<line class:list={['grid', { mid: s === 0 }]} x1={cx(s)} x2={cx(s)} y1="16" y2="168" />
-					))
-				}
-				{
-					p.pi.factors.map((f, i) => (
-						<g>
-							<line class="track" x1={cx(-3)} x2={cx(3)} y1={rowY(i)} y2={rowY(i)} />
-							<text
-								class:list={['pole', { on: f.pole === 'left' }]}
-								x="92"
-								y={rowY(i) + 4}
-								text-anchor="end"
-							>
-								{f.poles[0]}
-							</text>
-							<text class:list={['pole', { on: f.pole === 'right' }]} x="348" y={rowY(i) + 4}>
-								{f.poles[1]}
-							</text>
-						</g>
-					))
-				}
-				<path class="link" d={line} />
-				{
-					p.pi.factors.map((f, i) => (
-						<g class="dot">
-							<circle cx={cx(f.score)} cy={rowY(i)} r="9" />
-							<text x={cx(f.score)} y={rowY(i) + 3.5} text-anchor="middle">
-								{f.key}
-							</text>
-						</g>
-					))
-				}
-				<text class="axis" x={cx(-3)} y="186" text-anchor="middle">−3σ</text>
-				<text class="axis" x={cx(0)} y="186" text-anchor="middle">0</text>
-				<text class="axis" x={cx(3)} y="186" text-anchor="middle">+3σ</text>
-			</svg>
+					<svg class="chart" viewBox="0 0 440 196" role="img" aria-label={p.pi.chartLabel}>
+						{
+							sigmas.map((s) => (
+								<line class:list={['grid', { mid: s === 0 }]} x1={cx(s)} x2={cx(s)} y1="16" y2="168" />
+							))
+						}
+						{
+							p.pi.factors.map((f, i) => (
+								<g>
+									<line class="track" x1={cx(-3)} x2={cx(3)} y1={rowY(i)} y2={rowY(i)} />
+									<text
+										class:list={['pole', { on: f.pole === 'left' }]}
+										x="92"
+										y={rowY(i) + 4}
+										text-anchor="end"
+									>
+										{f.poles[0]}
+									</text>
+									<text class:list={['pole', { on: f.pole === 'right' }]} x="348" y={rowY(i) + 4}>
+										{f.poles[1]}
+									</text>
+								</g>
+							))
+						}
+						<path class="link" d={line} />
+						{
+							p.pi.factors.map((f, i) => (
+								<g class="dot">
+									<circle cx={cx(f.score)} cy={rowY(i)} r="9" />
+									<text x={cx(f.score)} y={rowY(i) + 3.5} text-anchor="middle">
+										{f.key}
+									</text>
+								</g>
+							))
+						}
+						<text class="axis" x={cx(-3)} y="186" text-anchor="middle">−3σ</text>
+						<text class="axis" x={cx(0)} y="186" text-anchor="middle">0</text>
+						<text class="axis" x={cx(3)} y="186" text-anchor="middle">+3σ</text>
+					</svg>
+				</div>
 
-			<ol class="items">
-				{
-					p.pi.factors.map((f) => (
-						<li>
-							<p class="i-head">
-								<span class="i-key">{f.key}</span>
-								<strong>{f.name}</strong>
-								<span class="i-level">{f.level}</span>
-							</p>
-							<p class="i-text">{f.text}</p>
-							<p class="i-care">
-								<span>{p.careLabel}:</span> {f.care}
-							</p>
-						</li>
-					))
-				}
-			</ol>
+				<div class="col-side">
+					<ol class="items">
+						{
+							p.pi.factors.map((f) => (
+								<li>
+									<p class="i-head">
+										<span class="i-key">{f.key}</span>
+										<strong>{f.name}</strong>
+										<span class="i-level">{f.level}</span>
+									</p>
+									<p class="i-text">{f.text}</p>
+									<p class="i-care">
+										<span>{p.careLabel}:</span> {f.care}
+									</p>
+								</li>
+							))
+						}
+					</ol>
 
-			<div class="list">
-				<p class="eyebrow">{p.pi.works.title}</p>
-				<ul>
-					{p.pi.works.items.map((w) => <li>{w}</li>)}
-				</ul>
+					<div class="list">
+						<p class="eyebrow">{p.pi.works.title}</p>
+						<ul>
+							{p.pi.works.items.map((w) => <li>{w}</li>)}
+						</ul>
+					</div>
+				</div>
 			</div>
 		</section>
 
@@ -136,45 +232,51 @@ const pos = (s: { value: number; side: string }) => (s.side === 'left' ? 100 - s
 			</p>
 			<p class="about">{p.p16.about}</p>
 
-			<p class="result">
-				<span class="result-label">{p.p16.result.label}</span>
-				<strong>{p.p16.result.name}</strong>
-				<span class="result-text">{p.p16.result.text}</span>
-			</p>
+			<div class="cols">
+				<div class="col-main">
+					<p class="result">
+						<span class="result-label">{p.p16.result.label}</span>
+						<strong>{p.p16.result.name}</strong>
+						<span class="result-text">{p.p16.result.text}</span>
+					</p>
 
-			<ul class="scales">
-				{
-					p.p16.scales.map((s) => (
-						<li>
-							<p class="s-head">
-								<span class="s-group">{s.group}</span>
-								<strong>
-									{s.value}% {s.side === 'left' ? s.poles[0] : s.poles[1]}
-								</strong>
-							</p>
-							<div class="s-bar">
-								<span class="s-dot" style={`left: ${pos(s)}%`} />
-							</div>
-							<p class="s-poles">
-								<span class:list={{ on: s.side === 'left' }}>{s.poles[0]}</span>
-								<span class:list={{ on: s.side === 'right' }}>{s.poles[1]}</span>
-							</p>
-						</li>
-					))
-				}
-			</ul>
+					<ul class="scales">
+						{
+							p.p16.scales.map((s) => (
+								<li>
+									<p class="s-head">
+										<span class="s-group">{s.group}</span>
+										<strong>
+											{s.value}% {s.side === 'left' ? s.poles[0] : s.poles[1]}
+										</strong>
+									</p>
+									<div class="s-bar">
+										<span class="s-dot" style={`left: ${pos(s)}%`} />
+									</div>
+									<p class="s-poles">
+										<span class:list={{ on: s.side === 'left' }}>{s.poles[0]}</span>
+										<span class:list={{ on: s.side === 'right' }}>{s.poles[1]}</span>
+									</p>
+								</li>
+							))
+						}
+					</ul>
+				</div>
 
-			<div class="list">
-				<p class="eyebrow">{p.strengthsLabel}</p>
-				<ul>
-					{p.p16.strengths.map((w) => <li>{w}</li>)}
-				</ul>
-			</div>
-			<div class="list care">
-				<p class="eyebrow">{p.careLabel}</p>
-				<ul>
-					{p.p16.cares.map((w) => <li>{w}</li>)}
-				</ul>
+				<div class="col-side">
+					<div class="list">
+						<p class="eyebrow">{p.strengthsLabel}</p>
+						<ul>
+							{p.p16.strengths.map((w) => <li>{w}</li>)}
+						</ul>
+					</div>
+					<div class="list care">
+						<p class="eyebrow">{p.careLabel}</p>
+						<ul>
+							{p.p16.cares.map((w) => <li>{w}</li>)}
+						</ul>
+					</div>
+				</div>
 			</div>
 		</section>
 
@@ -186,35 +288,160 @@ const pos = (s: { value: number; side: string }) => (s.side === 'left' ? 100 - s
 			</p>
 			<p class="about">{p.b5.about}</p>
 
+			{/* Como ler: legenda das barras. */}
+			<div class="howto">
+				<p class="eyebrow">{p.b5.howto.title}</p>
+				<ul class="key">
+					<li>
+						<span class="k-trait" />
+						{p.b5.howto.key[0]}
+					</li>
+					<li>
+						<span class="k-aspect" />
+						{p.b5.howto.key[1]}
+					</li>
+					<li>
+						<span class="k-median" />
+						{p.b5.howto.key[2]}
+					</li>
+				</ul>
+			</div>
+
 			<ul class="traits" aria-label={p.b5.chartLabel}>
 				{
 					p.b5.traits.map((t) => (
 						<li>
-							<p class="t-head">
-								<strong>{t.name}</strong>
-								<span class="t-value">{t.value}</span>
-							</p>
-							<div class="t-bar">
-								<span style={`width: ${t.value}%`} />
-							</div>
-							<div class="aspects">
-								{t.aspects.map(([name, value]) => (
-									<div class="aspect">
-										<p>
-											<span>{name}</span>
-											<span>{value}</span>
-										</p>
-										<div class="a-bar">
-											<span style={`width: ${value}%`} />
+							<div class="t-bars">
+								<p class="t-head">
+									<strong>{t.name}</strong>
+									<span class="t-value">{t.value}</span>
+								</p>
+								<div class="t-bar">
+									<span style={`width: ${t.value}%`} />
+								</div>
+								<div class="aspects">
+									{t.aspects.map(([name, value]) => (
+										<div class="aspect">
+											<p>
+												<span>{name}</span>
+												<span>{value}</span>
+											</p>
+											<div class="a-bar">
+												<span style={`width: ${value}%`} />
+											</div>
 										</div>
-									</div>
-								))}
+									))}
+								</div>
 							</div>
 							<p class="i-text">{t.text}</p>
 						</li>
 					))
 				}
 			</ul>
+		</section>
+
+		{/* Mindsight */}
+		<section class="test" id="test-ms" role="tabpanel" aria-labelledby="test-tab-ms" hidden>
+			<p class="test-head">
+				<strong>{p.ms.name}</strong>
+				<a class="text-link soft" href={p.ms.href}>{p.site}</a>
+			</p>
+			<p class="about">{p.ms.about}</p>
+
+			<div class="cols">
+				<div class="col-main">
+					<p class="result">
+						<span class="result-label">{p.ms.result.label}</span>
+						<strong>{p.ms.result.name}</strong>
+						<span class="result-text">{p.ms.result.text}</span>
+					</p>
+
+					<div class="list">
+						<p class="eyebrow">{p.ms.profileTitle}</p>
+						<ul class="constructs" aria-label={p.ms.chartLabel}>
+							{
+								constructs.map(([name, value]) => (
+									<li>
+										<span class="c-name">{name}</span>
+										<span class="c-bar">
+											<span style={`width: ${value}%`} />
+										</span>
+										<span class="c-value">{Math.round(value)}</span>
+									</li>
+								))
+							}
+						</ul>
+					</div>
+				</div>
+
+				<div class="col-side">
+					<div class="list">
+						<p class="eyebrow">{p.ms.style.title}</p>
+						<ul class="scales">
+							{
+								p.ms.style.axes.map((a) => (
+									<li>
+										<div class="s-bar">
+											<span class="s-dot" style={`left: ${a.pos}%`} />
+										</div>
+										<p class="s-poles">
+											<span class:list={{ on: a.pos < 50 }}>{a.poles[0]}</span>
+											<span class:list={{ on: a.pos > 50 }}>{a.poles[1]}</span>
+										</p>
+										<p class="i-text">{a.text}</p>
+									</li>
+								))
+							}
+						</ul>
+					</div>
+					{
+						p.ms.reads.map((r) => (
+							<div class="list">
+								<p class="eyebrow">{r.title}</p>
+								<p class="i-text">{r.text}</p>
+							</div>
+						))
+					}
+				</div>
+			</div>
+		</section>
+
+		{/* Gupy: as duas partes do teste, uma por coluna; barra de 0 a 99. */}
+		<section class="test" id="test-gp" role="tabpanel" aria-labelledby="test-tab-gp" hidden>
+			<p class="test-head">
+				<strong>{p.gp.name}</strong>
+				<a class="text-link soft" href={p.gp.href}>{p.site}</a>
+			</p>
+			<p class="about">{p.gp.about}</p>
+
+			<div class="cols">
+				{
+					p.gp.groups.map((g, i) => (
+						<div class={i ? 'col-side' : 'col-main'}>
+							<div class="list">
+								<p class="eyebrow">{g.title}</p>
+								<ul class="dims">
+									{g.items.map((d) => (
+										<li>
+											<p class="t-head">
+												<span>
+													<strong>{d.name}</strong>
+													<span class="i-level">{d.level}</span>
+												</span>
+												<span class="t-value">{d.value}</span>
+											</p>
+											<div class="t-bar">
+												<span style={`width: ${(d.value / 99) * 100}%`} />
+											</div>
+											<p class="i-text">{d.text}</p>
+										</li>
+									))}
+								</ul>
+							</div>
+						</div>
+					))
+				}
+			</div>
 		</section>
 
 		{'note' in p && <p class="note">{p.note}</p>}
@@ -269,8 +496,66 @@ const pos = (s: { value: number; side: string }) => (s.side === 'left' ? 100 - s
 </script>
 
 <style>
+	/*
+	 * A seção usa a largura toda. Os parágrafos corridos ficam em 46rem para a leitura; o resto
+	 * se divide em duas colunas quando cabe (container query no .body).
+	 */
 	.body {
+		container-type: inline-size;
+	}
+
+	.intro,
+	.about,
+	.note {
 		max-width: 46rem;
+	}
+
+	.cols {
+		display: grid;
+		gap: 0 4rem;
+	}
+
+	.col-main,
+	.col-side {
+		min-width: 0;
+	}
+
+	@container (min-width: 56rem) {
+		.cols {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			align-items: start;
+		}
+
+		/* O padrão e o gráfico ficam à vista enquanto se lê a coluna ao lado. */
+		.col-main {
+			position: sticky;
+			top: 5rem;
+		}
+
+		.col-side > :first-child {
+			margin-top: 1.5rem;
+		}
+
+		#test-gp .col-main,
+		#test-rs .col-main {
+			position: static;
+		}
+
+		#test-gp .col-main > :first-child {
+			margin-top: 1.5rem;
+		}
+
+		/* Big Five: as barras do traço à esquerda e o texto à direita, na mesma linha. */
+		.traits > li {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			gap: 0 4rem;
+			align-items: center;
+		}
+
+		.traits > li > .i-text {
+			margin-top: 0;
+		}
 	}
 
 	.intro {
@@ -604,6 +889,57 @@ const pos = (s: { value: number; side: string }) => (s.side === 'left' ? 100 - s
 		border-left: 1px dashed var(--muted);
 	}
 
+	/* Big Five, "Como ler": legenda com amostras das barras. */
+	.howto {
+		margin-top: 1.75rem;
+	}
+
+	.key {
+		list-style: none;
+		display: grid;
+		gap: 0.55rem;
+		margin-top: 0.75rem;
+		padding: 0;
+		font-size: 0.92rem;
+		color: var(--ink-soft);
+	}
+
+	.key li {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+
+	.key span {
+		flex: none;
+		position: relative;
+		width: 3rem;
+		background: var(--accent);
+	}
+
+	.k-trait {
+		height: 0.55rem;
+	}
+
+	.k-aspect {
+		height: 0.3rem;
+		opacity: 0.55;
+	}
+
+	.key .k-median {
+		height: 1rem;
+		background: none;
+	}
+
+	.k-median::after {
+		content: '';
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 50%;
+		border-left: 1px dashed var(--muted);
+	}
+
 	.aspects {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
@@ -617,6 +953,138 @@ const pos = (s: { value: number; side: string }) => (s.side === 'left' ? 100 - s
 		font-family: var(--mono);
 		font-size: 0.68rem;
 		color: var(--muted);
+	}
+
+	/* Construtos da Mindsight: nome, barra de 0 a 100 e pontuação, um por linha. */
+	.list ul.constructs {
+		gap: 0.55rem;
+	}
+
+	.list .constructs li {
+		display: grid;
+		grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) 2rem;
+		align-items: center;
+		gap: 0.9rem;
+		padding-left: 0;
+		font-size: 0.9rem;
+		line-height: 1.3;
+	}
+
+	.list .constructs li::before,
+	.list .scales li::before {
+		content: none;
+	}
+
+	/* Estilo de trabalho da Mindsight: as escalas do 16P dentro de uma lista curta. */
+	.list ul.scales {
+		gap: 1.5rem;
+		margin-top: 1.25rem;
+	}
+
+	.list .scales li {
+		padding-left: 0;
+	}
+
+	.c-bar {
+		height: 0.45rem;
+		background: var(--line-soft);
+	}
+
+	.c-bar span {
+		display: block;
+		height: 100%;
+		background: var(--accent);
+	}
+
+	.c-value {
+		font-family: var(--mono);
+		font-size: 0.8rem;
+		text-align: right;
+		color: var(--ink);
+	}
+
+	/* Resumo: um traço por item, com as evidências de cada teste em etiquetas que abrem o teste. */
+	.list ul.themes {
+		gap: 0;
+		border-top: 1px dotted var(--line);
+	}
+
+	.list .themes li {
+		padding: 0.9rem 0;
+		border-bottom: 1px dotted var(--line);
+	}
+
+	.list .themes li::before,
+	.list .legend li::before {
+		content: none;
+	}
+
+	.themes strong {
+		font-family: var(--serif);
+		font-size: 1.2rem;
+		font-weight: 400;
+		color: var(--ink);
+	}
+
+	.themes .i-text {
+		margin-top: 0.2rem;
+		font-size: 0.95rem;
+	}
+
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin-top: 0.55rem;
+	}
+
+	.chip {
+		padding: 0.15rem 0.5rem;
+		border: 1px solid var(--line);
+		font-family: var(--mono);
+		font-size: 0.7rem;
+		line-height: 1.5;
+		color: var(--ink-soft);
+		text-decoration: none;
+	}
+
+	.chip span {
+		color: var(--accent);
+	}
+
+	.chip:hover {
+		border-color: var(--accent);
+		color: var(--ink);
+	}
+
+	.list .legend li {
+		padding-left: 0;
+		font-size: 0.92rem;
+		color: var(--muted);
+	}
+
+	/* Gupy: dimensões com nome, nível, pontuação, barra e resumo. */
+	.list ul.dims {
+		gap: 0;
+		border-top: 1px dotted var(--line);
+	}
+
+	.list .dims li {
+		padding: 0.9rem 0;
+		border-bottom: 1px dotted var(--line);
+	}
+
+	.list .dims li::before {
+		content: none;
+	}
+
+	.dims .t-head strong {
+		margin-right: 0.6rem;
+		font-size: 1.15rem;
+	}
+
+	.dims .i-text {
+		font-size: 0.95rem;
 	}
 
 	/* Listas curtas: "como trabalho melhor", pontos fortes e de atenção. */

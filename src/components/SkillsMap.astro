@@ -7,6 +7,10 @@
  * `python -m bancos exportar-portfolio`; ADR 0004 de lá); o que aparece e as contas ficam em lib/mapa.ts. No
  * `npm run dev`, a barra skills/Edicao.astro edita o mapa no banco. SVG desenhado à mão; o clique é um script
  * pequeno, sem biblioteca.
+ *
+ * Duas abas no treemap (ADR 0033 de Batchuka.vagas): "O que eu sou" (tamanho = habilidades pesadas pelo nível, a do
+ * site publicado) e, só no `npm run dev`, "Prioridade na aplicação" (tamanho = urgência das minhas habilidades nas
+ * vagas em andamento, lida do job-indexor local em /api/habilidades/urgencia.json; só as que tenho no mapa).
  */
 import { getLangFromUrl } from '../i18n/ui';
 import { dadosDoMapa, montar, type Habilidade, type Modo } from '../lib/mapa';
@@ -33,6 +37,15 @@ const t = {
 		chart: 'Gráfico de aranha: quanto mais subcategorias da Lightcast eu cubro em cada categoria, mais alto o eixo.',
 		cobre: 'subcategorias cobertas',
 		mapaDe: 'O tamanho de cada bloco soma as habilidades da subcategoria, e cada uma pesa mais quanto maior o meu nível nela. Clique num bloco.',
+		vistas: 'Visão do mapa',
+		vistaPerfil: 'O que eu sou',
+		vistaPrioridade: 'Prioridade na aplicação',
+		mapaUrg: 'O tamanho de cada bloco soma a urgência das minhas habilidades da subcategoria nas vagas em andamento (a etapa da vaga × o peso da classe, calculados no job-indexor). Só no site local.',
+		semUrg: 'O job-indexor não respondeu em 127.0.0.1:8000: ligue-o e recarregue a página.',
+		nadaUrg: 'Nenhuma habilidade minha desta categoria aparece nas vagas em andamento.',
+		pedidas: 'pedidas nas vagas',
+		urgencia: 'urgência',
+		fora: 'Fora do mapa (sem categoria da Lightcast), pedidas nas vagas:',
 		sub: 'subcategorias',
 		skills: 'habilidades',
 		fonte: 'As categorias e subcategorias são da taxonomia Open Skills da Lightcast; os níveis e as descrições são meus.',
@@ -48,6 +61,15 @@ const t = {
 		chart: 'Radar chart: the more Lightcast subcategories I cover in a category, the taller the axis.',
 		cobre: 'subcategories covered',
 		mapaDe: 'Each block adds up the skills in the subcategory, and each weighs more the higher my level. Click a block.',
+		vistas: 'Map view',
+		vistaPerfil: 'What I am',
+		vistaPrioridade: 'Application priority',
+		mapaUrg: 'Each block adds up the urgency of my skills in the subcategory across active applications (stage × class weight, computed by job-indexor). Local site only.',
+		semUrg: 'job-indexor did not answer at 127.0.0.1:8000: start it and reload the page.',
+		nadaUrg: 'None of my skills in this category shows up in active applications.',
+		pedidas: 'asked in applications',
+		urgencia: 'urgency',
+		fora: 'Off the map (no Lightcast category), asked in applications:',
 		sub: 'subcategories',
 		skills: 'skills',
 		fonte: 'Categories and subcategories come from the Lightcast Open Skills taxonomy; levels and descriptions are mine.',
@@ -89,20 +111,59 @@ const eixosCat = cats.map((c, i) => ({
 	chave: String(i),
 	dica: `${name(c)}: ${c.cobertura} ${t.cobre}`,
 }));
-/* o mapa de blocos de cada categoria: tamanho = soma dos pesos das habilidades (o peso cresce com o nível) */
+/* o mapa de blocos de cada categoria: tamanho = soma dos pesos das habilidades (o peso cresce com o nível). Cada
+   bloco leva `j`, o índice da subcategoria (o painel dela): o treemap reordena pelo tamanho. */
 const blocos = grupos.map((g) =>
 	treemap(
-		g.map((s) => ({ item: s, valor: s.habilidades.reduce((n, h) => n + (h.peso ?? 1), 0) })),
+		g.map((s, j) => ({ item: { ...s, j }, valor: s.habilidades.reduce((n, h) => n + (h.peso ?? 1), 0) })),
 		100,
 		58,
 	),
 );
+
+/* A aba Prioridade na aplicação: só no dev, com a urgência do job-indexor local (fora do ar, a aba avisa). */
+type Urgencia = { skill_id: number; nome: string; urgencia: number; vagas: number; nivel: number | null };
+let urgencia: Map<number, Urgencia> | null = null;
+if (editar) {
+	try {
+		const r = await fetch('http://127.0.0.1:8000/api/habilidades/urgencia.json', { signal: AbortSignal.timeout(3000) });
+		if (r.ok) urgencia = new Map(((await r.json()) as Urgencia[]).map((u) => [u.skill_id, u]));
+	} catch {
+		urgencia = null;
+	}
+}
+const urg = (h: Habilidade) => urgencia?.get(h.id)?.urgencia ?? 0;
+const blocosUrg = grupos.map((g) =>
+	treemap(
+		g.map((s, j) => {
+			const pedidas = s.habilidades.filter((h) => urg(h) > 0);
+			const valor = pedidas.reduce((n, h) => n + urg(h), 0);
+			return { item: { ...s, j, pedidas: pedidas.length, urgencia: valor }, valor };
+		}),
+		100,
+		58,
+	),
+);
+/* as que tenho (nível 1 ou mais) e as vagas pedem, mas que não entram no mapa: sem categoria da Lightcast */
+const noMapa = new Set((dados?.categorias ?? []).flatMap((c) => c.subcategorias.flatMap((s) => s.habilidades.map((h) => h.id))));
+const foraDoMapa = [...(urgencia?.values() ?? [])]
+	.filter((u) => (u.nivel ?? 0) >= 1 && !noMapa.has(u.skill_id))
+	.sort((a, b) => b.urgencia - a.urgencia);
+const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString(lang === 'pt' ? 'pt-BR' : 'en');
 ---
 
 <section class="section skills" id="skills">
 	<SectionHead section="skills" eyebrow={t.title} lead={t.lead} />
 	{editar && dados && <Edicao dados={dados} modo={modo} lang={lang} />}
 	{busca.length > 0 && <Busca itens={busca} lang={lang} />}
+	{
+		editar && (
+			<div class="vistas" role="tablist" aria-label={t.vistas}>
+				<button type="button" role="tab" data-vista="perfil" aria-selected="true">{t.vistaPerfil}</button>
+				<button type="button" role="tab" data-vista="prioridade" aria-selected="false">{t.vistaPrioridade}</button>
+			</div>
+		)
+	}
 
 	<div class="layout">
 		<figure class="chart">
@@ -117,24 +178,54 @@ const blocos = grupos.map((g) =>
 							{name(c)}
 							<span class="count">{c.cobertura} {t.cobre} · {c.habilidades} {t.skills}</span>
 						</h4>
-						<p class="how">{t.mapaDe}</p>
-						<div class="tm">
-							{
-								blocos[i].map((b, j) => (
-									<button
-										type="button"
-										class:list={['bloco', `l${b.item.nivel}`]}
-										data-sub={`${i}-${j}`}
-										aria-expanded="false"
-										style={`left:${b.x}%;top:${(b.y / 58) * 100}%;width:${b.w}%;height:${(b.h / 58) * 100}%`}
-										title={`${b.item.nome} · ${b.item.habilidades.length} ${t.skills} · ${b.item.nivel} · ${escala[String(b.item.nivel)]}`}
-									>
-										<span class="bn">{b.item.nome}</span>
-										<span class="bc">{b.item.habilidades.length}</span>
-									</button>
-								))
-							}
+						<div class="vista" data-vista-de="perfil">
+							<p class="how">{t.mapaDe}</p>
+							<div class="tm">
+								{
+									blocos[i].map((b) => (
+										<button
+											type="button"
+											class:list={['bloco', `l${b.item.nivel}`]}
+											data-sub={`${i}-${b.item.j}`}
+											aria-expanded="false"
+											style={`left:${b.x}%;top:${(b.y / 58) * 100}%;width:${b.w}%;height:${(b.h / 58) * 100}%`}
+											title={`${b.item.nome} · ${b.item.habilidades.length} ${t.skills} · ${b.item.nivel} · ${escala[String(b.item.nivel)]}`}
+										>
+											<span class="bn">{b.item.nome}</span>
+											<span class="bc">{b.item.habilidades.length}</span>
+										</button>
+									))
+								}
+							</div>
 						</div>
+						{
+							editar && (
+								<div class="vista" data-vista-de="prioridade" hidden>
+									<p class="how">{t.mapaUrg}</p>
+									{!urgencia ? (
+										<p class="aviso">{t.semUrg}</p>
+									) : blocosUrg[i].length === 0 ? (
+										<p class="aviso">{t.nadaUrg}</p>
+									) : (
+										<div class="tm">
+											{blocosUrg[i].map((b) => (
+												<button
+													type="button"
+													class:list={['bloco', `l${b.item.nivel}`]}
+													data-sub={`${i}-${b.item.j}`}
+													aria-expanded="false"
+													style={`left:${b.x}%;top:${(b.y / 58) * 100}%;width:${b.w}%;height:${(b.h / 58) * 100}%`}
+													title={`${b.item.nome} · ${b.item.pedidas} ${t.pedidas} · ${t.urgencia} ${fmt(b.item.urgencia)}`}
+												>
+													<span class="bn">{b.item.nome}</span>
+													<span class="bc">{b.item.pedidas} · {fmt(b.item.urgencia)}</span>
+												</button>
+											))}
+										</div>
+									)}
+								</div>
+							)
+						}
 						{
 							grupos[i].map((s, j) => (
 								<div class="sub" data-subpanel={`${i}-${j}`} hidden>
@@ -172,6 +263,19 @@ const blocos = grupos.map((g) =>
 			}
 		</div>
 	</div>
+
+	{
+		editar && foraDoMapa.length > 0 && (
+			<p class="vista fora" data-vista-de="prioridade" hidden>
+				{t.fora}{' '}
+				{foraDoMapa.map((u, k) => (
+					<span title={`${t.urgencia} ${fmt(u.urgencia)} · ${u.vagas}`}>
+						{u.nome} ({fmt(u.urgencia)}){k < foraDoMapa.length - 1 ? ', ' : ''}
+					</span>
+				))}
+			</p>
+		)
+	}
 
 	<p class="fonte">
 		{t.fonte}{' '}
@@ -220,6 +324,15 @@ const blocos = grupos.map((g) =>
 		});
 	});
 	root?.querySelectorAll<HTMLElement>('.bloco').forEach((b) => b.addEventListener('click', () => showSub(b)));
+	/* as abas do treemap (só no dev): a escolha fica na sessão, para a página recarregada pela edição voltar a ela */
+	const abas = root?.querySelectorAll<HTMLElement>('[data-vista]');
+	const mostrarVista = (v: string) => {
+		abas?.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.vista === v)));
+		root?.querySelectorAll<HTMLElement>('[data-vista-de]').forEach((x) => (x.hidden = x.dataset.vistaDe !== v));
+		sessionStorage.setItem('mapa:vista', v);
+	};
+	abas?.forEach((b) => b.addEventListener('click', () => mostrarVista(b.dataset.vista ?? 'perfil')));
+	if (abas?.length) mostrarVista(sessionStorage.getItem('mapa:vista') ?? 'perfil');
 	root?.querySelectorAll<HTMLElement>('.tag').forEach((b) => b.addEventListener('click', () => showSkill(b)));
 	showCat('0');
 	/* Abre uma habilidade pelo id: a categoria, o bloco e o cartão (a edição local usa, e reabre depois de gravar). */
@@ -228,7 +341,9 @@ const blocos = grupos.map((g) =>
 		if (!tag) return;
 		const [c, s] = (tag.dataset.skill ?? '').split('-');
 		showCat(c);
-		const bloco = root?.querySelector<HTMLElement>(`.bloco[data-sub="${c}-${s}"]`);
+		const bloco =
+			root?.querySelector<HTMLElement>(`.vista:not([hidden]) .bloco[data-sub="${c}-${s}"]`) ??
+			root?.querySelector<HTMLElement>(`.bloco[data-sub="${c}-${s}"]`);
 		if (bloco && bloco.getAttribute('aria-expanded') !== 'true') showSub(bloco);
 		if (tag.getAttribute('aria-expanded') !== 'true') showSkill(tag);
 		return tag;
@@ -255,6 +370,12 @@ const blocos = grupos.map((g) =>
 	.cat h4 { font-family: var(--serif); font-size: 1.4rem; font-weight: 500; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.9rem; }
 	.count { font-family: var(--mono); font-size: 0.7rem; font-weight: 400; color: var(--muted); }
 	.how { margin-top: 0.4rem; font-size: 0.85rem; color: var(--muted); }
+	.vistas { display: inline-flex; gap: 0.25rem; margin-top: 1rem; padding: 0.2rem; border: 1px solid var(--line); border-radius: 999px; }
+	.vistas button { all: unset; cursor: pointer; padding: 0.3rem 0.9rem; border-radius: 999px; font-family: var(--sans); font-size: 0.85rem; color: var(--muted); }
+	.vistas button[aria-selected='true'] { background: var(--ink); color: var(--bg); }
+	.vistas button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	.aviso { margin-top: 0.8rem; font-size: 0.85rem; color: var(--muted); font-style: italic; }
+	.fora { margin-top: 1.2rem; font-size: 0.85rem; color: var(--muted); }
 	/* na seção inteira: o campo de pesquisa (skills/Busca.astro) usa as mesmas cores */
 	.skills { --n1: #ead9a0; --n2: #bfd29b; --n3: #8fb98f; --n4: #4f8a6c; --n5: var(--accent); }
 	.tm { position: relative; width: 100%; aspect-ratio: 100 / 58; margin-top: 0.8rem; border-radius: 6px; overflow: hidden; background: var(--line); }

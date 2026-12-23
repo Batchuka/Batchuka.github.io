@@ -35,6 +35,7 @@ const t = {
 		title: 'Habilidades',
 		lead: 'Organizado pela taxonomia da Lightcast. Clique numa área, depois num bloco e numa habilidade.',
 		chart: 'Gráfico de aranha: quanto mais subcategorias da Lightcast eu cubro em cada categoria, mais alto o eixo.',
+		chartUrg: 'Gráfico de aranha: quanto mais as vagas em andamento pedem as minhas habilidades de uma categoria, mais alto o eixo.',
 		cobre: 'subcategorias cobertas',
 		mapaDe: 'O tamanho de cada bloco soma as habilidades da subcategoria, e cada uma pesa mais quanto maior o meu nível nela. Clique num bloco.',
 		vistas: 'Visão do mapa',
@@ -59,6 +60,7 @@ const t = {
 		title: 'Skills',
 		lead: 'Organized by the Lightcast taxonomy. Click an area, then a block and a skill.',
 		chart: 'Radar chart: the more Lightcast subcategories I cover in a category, the taller the axis.',
+		chartUrg: 'Radar chart: the more active applications ask for my skills in a category, the taller the axis.',
 		cobre: 'subcategories covered',
 		mapaDe: 'Each block adds up the skills in the subcategory, and each weighs more the higher my level. Click a block.',
 		vistas: 'Map view',
@@ -132,6 +134,7 @@ if (editar) {
 		urgencia = null;
 	}
 }
+const comUrg = editar && urgencia !== null;
 const urg = (h: Habilidade) => urgencia?.get(h.id)?.urgencia ?? 0;
 const blocosUrg = grupos.map((g) =>
 	treemap(
@@ -149,6 +152,9 @@ const noMapa = new Set((dados?.categorias ?? []).flatMap((c) => c.subcategorias.
 const foraDoMapa = [...(urgencia?.values() ?? [])]
 	.filter((u) => (u.nivel ?? 0) >= 1 && !noMapa.has(u.skill_id))
 	.sort((a, b) => b.urgencia - a.urgencia);
+/* o radar da aba Prioridade: a mesma ordem de eixos (o clique é o mesmo), altura = urgência somada na categoria */
+const urgCat = grupos.map((g) => g.reduce((n, s) => n + s.habilidades.reduce((m, h) => m + urg(h), 0), 0));
+const maxUrg = Math.max(1, ...urgCat);
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString(lang === 'pt' ? 'pt-BR' : 'en');
 ---
 
@@ -167,7 +173,26 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString(lang === 'pt
 
 	<div class="layout">
 		<figure class="chart">
-			<Radar eixos={eixosCat} attr="cat" aria={t.chart} rotulos={false} />
+			<div class:list={{ vista: comUrg }} data-vista-de={comUrg ? 'perfil' : undefined}>
+				<Radar eixos={eixosCat} attr="cat" aria={t.chart} rotulos={false} />
+			</div>
+			{
+				comUrg && (
+					<div class="vista" data-vista-de="prioridade" hidden>
+						<Radar
+							eixos={cats.map((c, i) => ({
+								label: name(c),
+								valor: Math.max(0.4, (5 * urgCat[i]) / maxUrg),
+								chave: String(i),
+								dica: `${name(c)}: ${t.urgencia} ${fmt(urgCat[i])}`,
+							}))}
+							attr="cat"
+							aria={t.chartUrg}
+							rotulos={false}
+						/>
+					</div>
+				)
+			}
 		</figure>
 
 		<div class="panels">
